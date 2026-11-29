@@ -1,72 +1,72 @@
 {% extends 'base.html' %}
-{% block title %}Connexion — RAP ÉCOLE (Côte d'Ivoire){% endblock %}
+{% block title %}Connexion — Espace Candidat | RAP CLASH SCHOOL{% endblock %}
 
 {% block content %}
 <!--
-  Page d'authentification pour les candidats et organisateurs.
-  Présentation sobre blanc & vert, prête pour django.contrib.auth.
+  Page d'authentification pour les candidats.
+  Charte officielle sombre & électrique RCS, prête pour django.contrib.auth.
 -->
-<div class="py-16 bg-gray-50 min-h-screen flex items-center justify-center px-4">
-  <div class="max-w-md w-full carte-blanche p-8 bg-white">
+<div class="py-16 bg-[#0A0A14] min-h-screen flex items-center justify-center px-4">
+  <div class="max-w-md w-full carte-rcs p-8 bg-[#131326] border-rcs-border shadow-2xl rounded-2xl">
 
     <div class="text-center mb-8">
-      <div class="w-12 h-12 rounded-lg bg-ci-700 text-white font-black text-xl flex items-center justify-center mx-auto mb-3 shadow-sm">
-        RE
+      <div class="w-14 h-14 rounded-2xl bg-gradient-to-r from-rcs-orange to-rcs-violet text-white font-clash font-extrabold text-2xl flex items-center justify-center mx-auto mb-4 shadow-glow-orange">
+        RCS
       </div>
-      <h1 class="text-2xl font-bold text-gray-900">Espace de connexion</h1>
-      <p class="text-xs text-gray-500 mt-1">
-        Accédez à votre compte candidat ou organisateur RAP ÉCOLE
+      <h1 class="text-2xl font-clash font-bold text-white tracking-wider">ESPACE DE CONNEXION</h1>
+      <p class="text-xs text-slate-300 mt-1">
+        Accédez à votre tableau de bord personnel RAP CLASH SCHOOL
       </p>
     </div>
 
     <!-- Formulaire d'authentification -->
     <form action="{% url 'espace_candidat' %}" method="get" class="space-y-4 text-xs">
       <div>
-        <label for="identifiant" class="block font-semibold text-gray-700 uppercase tracking-wider mb-1">
+        <label for="identifiant" class="block font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
           Identifiant / Adresse courriel
         </label>
         <input
           id="identifiant"
-          type="text"
-          placeholder="Ex : candidat@etablissement.ci"
-          value="kader.kone@lyceeclassique.ci"
-          class="w-full px-3.5 py-2.5 text-sm border border-gray-300 rounded focus:ring-1 focus:ring-ci-600 focus:outline-none"
+          type="email"
+          required
+          placeholder="votre-email@exemple.ci"
+          class="w-full px-4 py-2.5 bg-[#0C0C18] border border-rcs-border text-white placeholder-slate-500 rounded-xl focus:border-rcs-orange focus:ring-1 focus:ring-rcs-orange focus:outline-none text-xs"
         />
       </div>
 
       <div>
-        <div class="flex justify-between items-center mb-1">
-          <label for="motdepasse" class="block font-semibold text-gray-700 uppercase tracking-wider">
+        <div class="flex justify-between items-center mb-1.5">
+          <label for="motdepasse" class="block font-semibold text-slate-300 uppercase tracking-wider">
             Mot de passe
           </label>
-          <a href="#" class="text-[11px] text-ci-700 hover:underline">Mot de passe oublié ?</a>
+          <a href="#" class="text-[11px] text-rcs-orange hover:underline font-medium">Mot de passe oublié ?</a>
         </div>
         <input
           id="motdepasse"
           type="password"
-          value="••••••••••••"
-          class="w-full px-3.5 py-2.5 text-sm border border-gray-300 rounded focus:ring-1 focus:ring-ci-600 focus:outline-none"
+          required
+          placeholder="••••••••••••"
+          class="w-full px-4 py-2.5 bg-[#0C0C18] border border-rcs-border text-white placeholder-slate-500 rounded-xl focus:border-rcs-orange focus:ring-1 focus:ring-rcs-orange focus:outline-none text-xs"
         />
       </div>
 
-      <div class="pt-2">
-        <button type="submit" class="btn-vert w-full py-2.5 text-sm text-center">
+      <div class="pt-3">
+        <button type="submit" class="btn-clash-orange w-full py-3 text-xs font-clash font-bold tracking-wider uppercase text-center shadow-md">
           Se connecter à mon espace
         </button>
       </div>
     </form>
 
-    <div class="mt-6 pt-6 border-t border-gray-100 text-center text-xs text-gray-600">
+    <div class="mt-8 pt-6 border-t border-rcs-border text-center text-xs text-slate-400 space-y-3">
       <p>Votre établissement n'est pas encore représenté ?</p>
-      <a href="{% url 'inscription' %}" class="text-ci-700 font-bold hover:underline mt-1 inline-block">
+      <a href="{% url 'inscription' %}" class="inline-block text-rcs-orange font-bold hover:underline">
         Déposer une candidature d'élève ou d'étudiant →
       </a>
-    </div>
-
-    <div class="mt-4 text-center">
-      <a href="{% url 'admin_dashboard' %}" class="text-[11px] text-gray-400 hover:text-gray-600">
-        Accès direct espace d'organisation (démo) →
-      </a>
+      <div class="pt-2 border-t border-slate-800/80">
+        <a href="{% url 'admin_login' %}" class="text-[11px] text-slate-400 hover:text-slate-200">
+          Comité d'organisation ? Accéder à l'administration
+        </a>
+      </div>
     </div>
 
   </div>

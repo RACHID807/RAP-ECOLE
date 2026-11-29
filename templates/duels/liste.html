@@ -76,11 +76,17 @@
           <!-- Candidat 1 (Orange) -->
           <div class="md:col-span-3 flex flex-col items-center">
             <div class="relative mb-3">
+              {% if duel.candidat1.photo_url %}
               <img
                 src="{{ duel.candidat1.photo_url }}"
                 alt="{{ duel.candidat1.nom_artistique }}"
                 class="w-28 h-28 md:w-32 md:h-32 rounded-2xl object-cover border-4 border-rcs-orange shadow-glow-orange"
               />
+              {% else %}
+              <div class="w-28 h-28 md:w-32 md:h-32 rounded-2xl bg-slate-800 border-4 border-rcs-orange flex items-center justify-center text-rcs-orange font-clash font-bold text-2xl shadow-glow-orange">
+                {{ duel.candidat1.nom_artistique|slice:":2"|upper|default:"R1" }}
+              </div>
+              {% endif %}
               <span class="absolute -bottom-2 px-2.5 py-0.5 rounded-full bg-rcs-orange text-white text-[10px] font-clash font-bold">
                 {{ duel.candidat1.style }}
               </span>
@@ -104,11 +110,17 @@
           <!-- Candidat 2 (Violet) -->
           <div class="md:col-span-3 flex flex-col items-center">
             <div class="relative mb-3">
+              {% if duel.candidat2.photo_url %}
               <img
                 src="{{ duel.candidat2.photo_url }}"
                 alt="{{ duel.candidat2.nom_artistique }}"
                 class="w-28 h-28 md:w-32 md:h-32 rounded-2xl object-cover border-4 border-rcs-violet shadow-glow-violet"
               />
+              {% else %}
+              <div class="w-28 h-28 md:w-32 md:h-32 rounded-2xl bg-slate-800 border-4 border-rcs-violet flex items-center justify-center text-rcs-violet font-clash font-bold text-2xl shadow-glow-violet">
+                {{ duel.candidat2.nom_artistique|slice:":2"|upper|default:"R2" }}
+              </div>
+              {% endif %}
               <span class="absolute -bottom-2 px-2.5 py-0.5 rounded-full bg-rcs-violet text-white text-[10px] font-clash font-bold">
                 {{ duel.candidat2.style }}
               </span>

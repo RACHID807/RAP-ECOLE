@@ -16,11 +16,17 @@
         <div class="pb-4 mb-4 border-b border-rcs-border text-center">
           <!-- Photo de profil du candidat -->
           <div class="relative w-24 h-24 mx-auto mb-3">
+            {% if candidat.photo_url %}
             <img
               src="{{ candidat.photo_url }}"
               alt="{{ candidat.nom_artistique }}"
               class="w-24 h-24 rounded-full object-cover border-2 border-rcs-orange shadow-glow-orange"
             />
+            {% else %}
+            <div class="w-24 h-24 rounded-full bg-slate-800 border-2 border-rcs-orange flex items-center justify-center text-rcs-orange font-clash font-bold text-xl shadow-glow-orange">
+              {{ candidat.nom_artistique|slice:":2"|upper|default:"RCS" }}
+            </div>
+            {% endif %}
             <span class="absolute bottom-0 right-0 w-6 h-6 rounded-full bg-rcs-green text-black flex items-center justify-center text-[10px] font-bold">
               ✓
             </span>

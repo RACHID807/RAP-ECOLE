@@ -98,11 +98,17 @@
         <div class="grid grid-cols-1 md:grid-cols-7 items-center gap-6">
           <div class="md:col-span-3 text-center flex flex-col items-center">
             <div class="relative mb-4">
+              {% if duel.candidat1.photo_url %}
               <img
                 src="{{ duel.candidat1.photo_url }}"
                 alt="{{ duel.candidat1.nom_artistique }}"
                 class="w-36 h-36 rounded-2xl object-cover border-4 border-rcs-orange shadow-glow-orange"
               />
+              {% else %}
+              <div class="w-36 h-36 rounded-2xl bg-slate-800 border-4 border-rcs-orange flex items-center justify-center text-rcs-orange font-clash font-bold text-3xl shadow-glow-orange">
+                {{ duel.candidat1.nom_artistique|slice:":2"|upper|default:"R1" }}
+              </div>
+              {% endif %}
             </div>
             <h3 class="text-2xl font-clash font-bold text-white">{{ duel.candidat1.nom_artistique }}</h3>
             <p class="text-xs text-slate-300 mb-2">{{ duel.candidat1.etablissement.nom }}</p>
@@ -119,11 +125,17 @@
 
           <div class="md:col-span-3 text-center flex flex-col items-center">
             <div class="relative mb-4">
+              {% if duel.candidat2.photo_url %}
               <img
                 src="{{ duel.candidat2.photo_url }}"
                 alt="{{ duel.candidat2.nom_artistique }}"
                 class="w-36 h-36 rounded-2xl object-cover border-4 border-rcs-violet shadow-glow-violet"
               />
+              {% else %}
+              <div class="w-36 h-36 rounded-2xl bg-slate-800 border-4 border-rcs-violet flex items-center justify-center text-rcs-violet font-clash font-bold text-3xl shadow-glow-violet">
+                {{ duel.candidat2.nom_artistique|slice:":2"|upper|default:"R2" }}
+              </div>
+              {% endif %}
             </div>
             <h3 class="text-2xl font-clash font-bold text-white">{{ duel.candidat2.nom_artistique }}</h3>
             <p class="text-xs text-slate-300 mb-2">{{ duel.candidat2.etablissement.nom }}</p>

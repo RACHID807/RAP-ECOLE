@@ -48,10 +48,15 @@
 
         <div class="relative w-36 h-36 mx-auto mb-4 group">
           <img
+            x-show="photoApercu"
             :src="photoApercu"
             alt="Photo de profil"
             class="w-36 h-36 rounded-2xl object-cover border-4 border-rcs-orange shadow-glow-orange"
           />
+          <div x-show="!photoApercu" class="w-36 h-36 rounded-2xl bg-slate-800 border-2 border-dashed border-slate-600 flex flex-col items-center justify-center text-slate-300 text-xs text-center p-3 shadow-inner">
+            <span class="text-2xl mb-1">📷</span>
+            <span>Ajouter une photo</span>
+          </div>
         </div>
 
         <p class="text-[11px] text-gray-400 mb-4">

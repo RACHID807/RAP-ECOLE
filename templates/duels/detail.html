@@ -68,11 +68,17 @@
         <!-- Colonne Rappeur 1 (Orange) -->
         <div class="carte-rcs p-6 border-rcs-orange/40 bg-[#0C0C16] flex flex-col items-center text-center">
           <div class="relative mb-4">
+            {% if duel.candidat1.photo_url %}
             <img
               src="{{ duel.candidat1.photo_url }}"
               alt="{{ duel.candidat1.nom_artistique }}"
               class="w-32 h-32 md:w-40 md:h-40 rounded-2xl object-cover border-4 border-rcs-orange shadow-glow-orange"
             />
+            {% else %}
+            <div class="w-32 h-32 md:w-40 md:h-40 rounded-2xl bg-slate-800 border-4 border-rcs-orange flex items-center justify-center text-rcs-orange font-clash font-bold text-3xl shadow-glow-orange">
+              {{ duel.candidat1.nom_artistique|slice:":2"|upper|default:"R1" }}
+            </div>
+            {% endif %}
             <span class="absolute -bottom-2 px-3 py-0.5 rounded-full bg-rcs-orange text-white text-[11px] font-clash font-bold">
               {{ duel.candidat1.style }}
             </span>
@@ -124,11 +130,17 @@
         <!-- Colonne Rappeur 2 (Violet) -->
         <div class="carte-rcs p-6 border-rcs-violet/40 bg-[#0C0C16] flex flex-col items-center text-center">
           <div class="relative mb-4">
+            {% if duel.candidat2.photo_url %}
             <img
               src="{{ duel.candidat2.photo_url }}"
               alt="{{ duel.candidat2.nom_artistique }}"
               class="w-32 h-32 md:w-40 md:h-40 rounded-2xl object-cover border-4 border-rcs-violet shadow-glow-violet"
             />
+            {% else %}
+            <div class="w-32 h-32 md:w-40 md:h-40 rounded-2xl bg-slate-800 border-4 border-rcs-violet flex items-center justify-center text-rcs-violet font-clash font-bold text-3xl shadow-glow-violet">
+              {{ duel.candidat2.nom_artistique|slice:":2"|upper|default:"R2" }}
+            </div>
+            {% endif %}
             <span class="absolute -bottom-2 px-3 py-0.5 rounded-full bg-rcs-violet text-white text-[11px] font-clash font-bold">
               {{ duel.candidat2.style }}
             </span>
