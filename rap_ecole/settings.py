@@ -21,6 +21,7 @@ CSRF_TRUSTED_ORIGINS = [
     'https://*.onrender.com',
     'https://*.railway.app',
     'https://*.lws.fr',
+    'https://rapclashschool.ci',
     'https://*.rapclashschool.ci',
     'https://*.rapclashschool.com',
     'https://*.rapschool.ci',
