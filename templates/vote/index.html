@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% block title %}Vote Pass Wave (500 FCFA) — Soutenir {{ candidat.nom_artistique }} | RAP CLASH SCHOOL{% endblock %}
+{% block title %}Vote Pass Wave — Soutenir {{ candidat.nom_artistique }} | RAP CLASH SCHOOL{% endblock %}
 
 {% block content %}
 <!--
@@ -29,7 +29,7 @@
       <span class="text-slate-500">/</span>
       <a href="{% url 'candidats' %}" class="hover:text-rcs-orange transition-colors">Rappeurs</a>
       <span class="text-slate-500">/</span>
-      <span class="text-white font-bold">Vote Pass Wave (500 FCFA)</span>
+      <span class="text-white font-bold">Vote Pass Wave</span>
     </nav>
 
     <!-- Message de confirmation après soumission -->
@@ -130,7 +130,7 @@
           Paiement Officiel Wave CI
         </div>
         <h2 class="text-3xl font-clash font-bold text-white tracking-wider">VOTEZ POUR {{ candidat.nom_artistique|upper }}</h2>
-        <p class="text-xs text-slate-300 mt-1">Vote unitaire officiel à 500 FCFA avec validation sécurisée</p>
+        <p class="text-xs text-slate-300 mt-1">Vous pouvez soutenir votre candidat ici 👈🏽 (paiement Wave CI à partir de 500 F)</p>
       </div>
 
       <!-- Sélection du Pack de Vote (500 FCFA mis en avant) -->
@@ -201,11 +201,11 @@
               </span>
               <h3 class="text-xl font-clash font-bold text-white mt-2">Effectuez le paiement Wave</h3>
               <p class="text-xs text-slate-300 mt-1 leading-relaxed">
-                Cliquez ci-dessous pour ouvrir le lien officiel de paiement Wave CI et régler <span class="text-rcs-gold font-bold" x-text="prixPack + ' FCFA'"></span>.
+                Cliquez ci-dessous pour ouvrir le lien officiel de paiement Wave CI (à partir de 500 F).
               </p>
             </div>
 
-            <!-- Bouton direct vers le lien Wave fourni -->
+            <!-- Bouton direct vers le lien Wave fourni sans afficher le montant -->
             <a
               href="{{ wave_pay_url }}"
               target="_blank"
@@ -213,7 +213,6 @@
               class="w-full py-4 px-6 rounded-xl font-clash font-bold text-base text-slate-950 bg-gradient-to-r from-[#00E5FF] to-[#00B4D8] hover:from-[#38EFFF] hover:to-[#00C4EE] shadow-glow-cyan transition-all flex items-center justify-center gap-3 text-center"
             >
               <span>🔗 OUVRIR WAVE POUR PAYER</span>
-              <span class="px-2.5 py-0.5 rounded bg-black/20 text-xs font-sans font-bold" x-text="prixPack + ' FCFA'"></span>
             </a>
 
             <div class="p-4 rounded-xl bg-slate-900/90 border border-slate-800 text-xs text-slate-300 space-y-2">
@@ -241,7 +240,21 @@
 
             <form method="POST" action="{% url 'vote' candidat.id %}" class="space-y-4">
               {% csrf_token %}
-              <input type="hidden" name="package_id" :value="packChoisi"/>
+
+              <div>
+                <label class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1.5">
+                  Montant payé sur Wave (à partir de 500 F)
+                </label>
+                <input
+                  type="number"
+                  name="montant"
+                  min="500"
+                  step="500"
+                  x-model="prixPack"
+                  required
+                  class="w-full bg-slate-900 border border-slate-700 text-white placeholder-slate-500 rounded-xl px-4 py-2.5 text-xs focus:outline-none focus:border-[#00E5FF] focus:ring-1 focus:ring-[#00E5FF]"
+                />
+              </div>
 
               <div>
                 <label class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1.5">

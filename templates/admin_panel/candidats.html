@@ -6,14 +6,14 @@
   Consultation, filtre et ajout de candidat avec modal Alpine.js.
   Palette ardoise douce reposante pour les yeux.
 -->
-<div class="space-y-6" x-data="{
-  modalAjout: false,
-  nouveauCandidat: { nom_artistique: '', prenom: '', nom: '', etablissement: '', categorie: '2' },
-  enregistrer() {
-    alert('Informations prises en compte dans l\'interface de démonstration.');
-    this.modalAjout = false;
-  }
-}">
+<div class="space-y-6" x-data="{ modalAjout: false }">
+
+  {% if succes_ajout %}
+  <div class="p-4 rounded-xl bg-emerald-950/70 border border-emerald-700 text-emerald-200 text-xs flex items-center gap-2.5">
+    <span>✓</span>
+    <span>{{ succes_ajout }}</span>
+  </div>
+  {% endif %}
 
   <div class="carte-admin p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
     <div>
@@ -121,12 +121,14 @@
         <button @click="modalAjout = false" class="text-slate-400 hover:text-slate-200 text-lg">✕</button>
       </div>
 
-      <div class="space-y-3 text-xs">
+      <form method="POST" action="{% url 'admin_candidats' %}" class="space-y-3 text-xs">
+        {% csrf_token %}
         <div>
           <label class="block text-slate-300 font-medium mb-1">Nom d'artiste</label>
           <input
             type="text"
-            x-model="nouveauCandidat.nom_artistique"
+            name="nom_artistique"
+            required
             placeholder="Ex: MC Plateau, La Flèche..."
             class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-slate-100 focus:outline-none focus:ring-1 focus:ring-emerald-400"
           />
@@ -136,7 +138,7 @@
             <label class="block text-slate-300 font-medium mb-1">Prénom</label>
             <input
               type="text"
-              x-model="nouveauCandidat.prenom"
+              name="prenom"
               placeholder="Prénom de l'élève"
               class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-slate-100 focus:outline-none focus:ring-1 focus:ring-emerald-400"
             />
@@ -145,8 +147,28 @@
             <label class="block text-slate-300 font-medium mb-1">Nom</label>
             <input
               type="text"
-              x-model="nouveauCandidat.nom"
+              name="nom"
               placeholder="Nom de famille"
+              class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-slate-100 focus:outline-none focus:ring-1 focus:ring-emerald-400"
+            />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-slate-300 font-medium mb-1">Téléphone</label>
+            <input
+              type="tel"
+              name="telephone"
+              placeholder="07..."
+              class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-slate-100 focus:outline-none focus:ring-1 focus:ring-emerald-400"
+            />
+          </div>
+          <div>
+            <label class="block text-slate-300 font-medium mb-1">Email</label>
+            <input
+              type="email"
+              name="email"
+              placeholder="candidat@email.com"
               class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-slate-100 focus:outline-none focus:ring-1 focus:ring-emerald-400"
             />
           </div>
@@ -154,7 +176,7 @@
         <div>
           <label class="block text-slate-300 font-medium mb-1">Établissement scolaire / universitaire</label>
           <select
-            x-model="nouveauCandidat.etablissement"
+            name="etablissement"
             class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-slate-100 focus:outline-none focus:ring-1 focus:ring-emerald-400"
           >
             <option value="">Sélectionnez un établissement...</option>
@@ -166,7 +188,7 @@
         <div>
           <label class="block text-slate-300 font-medium mb-1">Catégorie</label>
           <select
-            x-model="nouveauCandidat.categorie"
+            name="categorie"
             class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-slate-100 focus:outline-none focus:ring-1 focus:ring-emerald-400"
           >
             {% for cat in categories %}
@@ -174,24 +196,23 @@
             {% endfor %}
           </select>
         </div>
-      </div>
 
-      <div class="pt-3 border-t border-slate-700/60 flex items-center justify-end gap-2 text-xs">
-        <button
-          type="button"
-          @click="modalAjout = false"
-          class="px-4 py-2 rounded-lg bg-slate-700 hover:bg-slate-650 text-slate-300"
-        >
-          Annuler
-        </button>
-        <button
-          type="button"
-          @click="enregistrer()"
-          class="px-4 py-2 rounded-lg font-semibold text-slate-900 bg-emerald-400 hover:bg-emerald-300"
-        >
-          Enregistrer le dossier
-        </button>
-      </div>
+        <div class="pt-3 border-t border-slate-700/60 flex items-center justify-end gap-2 text-xs">
+          <button
+            type="button"
+            @click="modalAjout = false"
+            class="px-4 py-2 rounded-lg bg-slate-700 hover:bg-slate-650 text-slate-300"
+          >
+            Annuler
+          </button>
+          <button
+            type="submit"
+            class="px-4 py-2 rounded-lg font-semibold text-slate-900 bg-emerald-400 hover:bg-emerald-300"
+          >
+            Enregistrer le dossier
+          </button>
+        </div>
+      </form>
     </div>
   </div>
 

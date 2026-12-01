@@ -4,25 +4,15 @@
 {% block content %}
 <!--
   Formulaire officiel d'inscription d'un nouvel élève ou étudiant.
-  Processus en 3 étapes claires (Informations civiles, profil académique, extrait audio).
-  Harmonisé avec la charte graphique officielle sombre & électrique de l'arène.
+  Enregistre réellement le candidat en base de données et ouvre son espace personnel.
 -->
 <div class="py-12 bg-[#0A0A14] min-h-screen" x-data="{
   etape: 1,
-  form: {
-    prenom: '', nom: '', email: '', telephone: '',
-    nom_artistique: '', etablissement: '', categorie: '2',
-    style: 'Freestyle', titre_morceau: '', bio: ''
-  },
-  soumis: false,
   suivant() {
     if (this.etape < 3) this.etape += 1;
   },
   precedent() {
     if (this.etape > 1) this.etape -= 1;
-  },
-  soumettre() {
-    this.soumis = true;
   }
 }">
 
@@ -33,12 +23,40 @@
         Candidatures Saison 2026
       </div>
       <h1 class="text-3xl sm:text-4xl font-clash font-extrabold text-white tracking-wider">
-        INSCRIPTION AU CLASH NATIONAL
+        INSCRIPTION AU CLASH
       </h1>
       <p class="text-xs text-slate-300 mt-2">
         Représentez votre collège, lycée ou université dans le plus grand championnat de rap de Côte d'Ivoire.
       </p>
     </div>
+
+    {% if erreur %}
+    <div class="mb-6 p-4 rounded-xl bg-rose-950/70 border border-rose-700 text-rose-200 text-xs flex items-center gap-3">
+      <span class="text-lg">⚠️</span>
+      <span>{{ erreur }}</span>
+    </div>
+    {% endif %}
+
+    {% if inscrit %}
+    <!-- Écran de confirmation réel après enregistrement en base de données -->
+    <div class="carte-rcs p-8 bg-[#131326] text-center shadow-xl border-rcs-green/50">
+      <div class="w-16 h-16 rounded-full bg-rcs-green/20 text-rcs-green flex items-center justify-center text-3xl font-bold mx-auto mb-4 border border-rcs-green/40 shadow-glow-green">
+        ✓
+      </div>
+      <h2 class="text-2xl font-clash font-bold text-white mb-2">CANDIDATURE ENREGISTRÉE !</h2>
+      <p class="text-xs text-slate-300 leading-relaxed max-w-md mx-auto mb-6">
+        Bienvenue <strong class="text-white">{{ inscrit.nom_artistique }}</strong> ! Votre dossier a été transmis avec succès au <strong>Comité d'Organisation</strong> et votre profil est désormais actif.
+      </p>
+      <div class="flex flex-wrap justify-center gap-3">
+        <a href="{% url 'espace_candidat' %}" class="btn-clash-orange text-xs py-2.5 px-6">
+          Accéder à mon profil / Espace Candidat →
+        </a>
+        <a href="{% url 'candidat_detail' inscrit.id %}" class="px-5 py-2.5 rounded-xl border border-rcs-border text-xs font-bold text-slate-200 hover:border-rcs-cyan hover:text-rcs-cyan transition-colors">
+          Voir ma fiche publique
+        </a>
+      </div>
+    </div>
+    {% else %}
 
     <!-- Indicateur d'étapes néon -->
     <div class="flex items-center justify-between mb-8 text-xs font-semibold">
@@ -61,27 +79,9 @@
       </div>
     </div>
 
-    <!-- Écran de confirmation après envoi -->
-    <div x-show="soumis" x-transition class="carte-rcs p-8 bg-[#131326] text-center shadow-xl border-rcs-green/50">
-      <div class="w-16 h-16 rounded-full bg-rcs-green/20 text-rcs-green flex items-center justify-center text-3xl font-bold mx-auto mb-4 border border-rcs-green/40 shadow-glow-green">
-        ✓
-      </div>
-      <h2 class="text-2xl font-clash font-bold text-white mb-2">DOSSIER TRANSMIS AU JURY !</h2>
-      <p class="text-xs text-slate-300 leading-relaxed max-w-md mx-auto mb-6">
-        Votre candidature pour représenter votre école a été envoyée avec succès au Comité National. Vous serez notifié par SMS et par courriel dès sa validation officielle.
-      </p>
-      <div class="flex flex-wrap justify-center gap-3">
-        <a href="{% url 'home' %}" class="btn-clash-orange text-xs py-2.5 px-6">
-          Revenir à l'accueil
-        </a>
-        <a href="{% url 'candidats' %}" class="px-5 py-2.5 rounded-xl border border-rcs-border text-xs font-bold text-slate-200 hover:border-rcs-cyan hover:text-rcs-cyan transition-colors">
-          Voir les participants
-        </a>
-      </div>
-    </div>
-
     <!-- Formulaire étape par étape -->
-    <div x-show="!soumis" class="carte-rcs p-6 sm:p-8 bg-[#131326] shadow-xl border-rcs-border">
+    <form method="POST" action="{% url 'inscription' %}" class="carte-rcs p-6 sm:p-8 bg-[#131326] shadow-xl border-rcs-border">
+      {% csrf_token %}
 
       <!-- Étape 1 : Identité -->
       <div x-show="etape === 1" class="space-y-4 text-xs">
@@ -91,26 +91,30 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label class="block font-semibold text-slate-300 uppercase tracking-wider mb-1.5">Prénom</label>
-            <input type="text" x-model="form.prenom" placeholder="Prénom" class="w-full px-3.5 py-2.5 bg-[#0C0C18] border border-rcs-border text-white rounded-xl focus:border-rcs-orange focus:outline-none"/>
+            <input type="text" name="prenom" required placeholder="Prénom" class="w-full px-3.5 py-2.5 bg-[#0C0C18] border border-rcs-border text-white rounded-xl focus:border-rcs-orange focus:outline-none"/>
           </div>
           <div>
             <label class="block font-semibold text-slate-300 uppercase tracking-wider mb-1.5">Nom de famille</label>
-            <input type="text" x-model="form.nom" placeholder="Nom" class="w-full px-3.5 py-2.5 bg-[#0C0C18] border border-rcs-border text-white rounded-xl focus:border-rcs-orange focus:outline-none"/>
+            <input type="text" name="nom" required placeholder="Nom" class="w-full px-3.5 py-2.5 bg-[#0C0C18] border border-rcs-border text-white rounded-xl focus:border-rcs-orange focus:outline-none"/>
           </div>
         </div>
         <div>
           <label class="block font-semibold text-slate-300 uppercase tracking-wider mb-1.5">Nom d'artiste (Blase de rappeur)</label>
-          <input type="text" x-model="form.nom_artistique" placeholder="Ex: MC Plateau, La Flèche..." class="w-full px-3.5 py-2.5 bg-[#0C0C18] border border-rcs-border text-white rounded-xl focus:border-rcs-orange focus:outline-none"/>
+          <input type="text" name="nom_artistique" required placeholder="Ex: MC Plateau, La Flèche..." class="w-full px-3.5 py-2.5 bg-[#0C0C18] border border-rcs-border text-white rounded-xl focus:border-rcs-orange focus:outline-none"/>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label class="block font-semibold text-slate-300 uppercase tracking-wider mb-1.5">Numéro de téléphone (+225)</label>
-            <input type="tel" x-model="form.telephone" placeholder="07 00 00 00 00" class="w-full px-3.5 py-2.5 bg-[#0C0C18] border border-rcs-border text-white rounded-xl focus:border-rcs-orange focus:outline-none"/>
+            <input type="tel" name="telephone" required placeholder="07 00 00 00 00" class="w-full px-3.5 py-2.5 bg-[#0C0C18] border border-rcs-border text-white rounded-xl focus:border-rcs-orange focus:outline-none"/>
           </div>
           <div>
             <label class="block font-semibold text-slate-300 uppercase tracking-wider mb-1.5">Adresse courriel</label>
-            <input type="email" x-model="form.email" placeholder="candidat@email.com" class="w-full px-3.5 py-2.5 bg-[#0C0C18] border border-rcs-border text-white rounded-xl focus:border-rcs-orange focus:outline-none"/>
+            <input type="email" name="email" required placeholder="candidat@email.com" class="w-full px-3.5 py-2.5 bg-[#0C0C18] border border-rcs-border text-white rounded-xl focus:border-rcs-orange focus:outline-none"/>
           </div>
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-300 uppercase tracking-wider mb-1.5">Mot de passe (pour accéder à votre profil)</label>
+          <input type="password" name="mot_de_passe" required placeholder="Choisissez un mot de passe" class="w-full px-3.5 py-2.5 bg-[#0C0C18] border border-rcs-border text-white rounded-xl focus:border-rcs-orange focus:outline-none"/>
         </div>
       </div>
 
@@ -121,7 +125,7 @@
         </h3>
         <div>
           <label class="block font-semibold text-slate-300 uppercase tracking-wider mb-1.5">Niveau de scolarité</label>
-          <select x-model="form.categorie" class="w-full px-3.5 py-2.5 bg-[#0C0C18] border border-rcs-border text-white rounded-xl focus:border-rcs-orange focus:outline-none">
+          <select name="categorie" class="w-full px-3.5 py-2.5 bg-[#0C0C18] border border-rcs-border text-white rounded-xl focus:border-rcs-orange focus:outline-none">
             {% for cat in categories %}
             <option value="{{ cat.id }}">{{ cat.nom }}</option>
             {% endfor %}
@@ -129,7 +133,7 @@
         </div>
         <div>
           <label class="block font-semibold text-slate-300 uppercase tracking-wider mb-1.5">Établissement représenté</label>
-          <select x-model="form.etablissement" class="w-full px-3.5 py-2.5 bg-[#0C0C18] border border-rcs-border text-white rounded-xl focus:border-rcs-orange focus:outline-none">
+          <select name="etablissement" class="w-full px-3.5 py-2.5 bg-[#0C0C18] border border-rcs-border text-white rounded-xl focus:border-rcs-orange focus:outline-none">
             <option value="">Sélectionnez votre école / université...</option>
             {% for e in etablissements %}
             <option value="{{ e.id }}">{{ e.nom }} ({{ e.commune }})</option>
@@ -138,7 +142,7 @@
         </div>
         <div>
           <label class="block font-semibold text-slate-300 uppercase tracking-wider mb-1.5">Style musical de clash</label>
-          <input type="text" x-model="form.style" placeholder="Ex: Freestyle, Rap Ivoire, Drill, Boom Bap..." class="w-full px-3.5 py-2.5 bg-[#0C0C18] border border-rcs-border text-white rounded-xl focus:border-rcs-orange focus:outline-none"/>
+          <input type="text" name="style" value="Freestyle" placeholder="Ex: Freestyle, Rap Ivoire, Drill, Boom Bap..." class="w-full px-3.5 py-2.5 bg-[#0C0C18] border border-rcs-border text-white rounded-xl focus:border-rcs-orange focus:outline-none"/>
         </div>
       </div>
 
@@ -149,14 +153,14 @@
         </h3>
         <div>
           <label class="block font-semibold text-slate-300 uppercase tracking-wider mb-1.5">Titre du morceau / freestyle</label>
-          <input type="text" x-model="form.titre_morceau" placeholder="Ex: L'arène du lycée" class="w-full px-3.5 py-2.5 bg-[#0C0C18] border border-rcs-border text-white rounded-xl focus:border-rcs-orange focus:outline-none"/>
+          <input type="text" name="titre_morceau" placeholder="Ex: L'arène du lycée" class="w-full px-3.5 py-2.5 bg-[#0C0C18] border border-rcs-border text-white rounded-xl focus:border-rcs-orange focus:outline-none"/>
         </div>
         <div>
           <label class="block font-semibold text-slate-300 uppercase tracking-wider mb-1.5">Bio / Motivation en quelques mots</label>
-          <textarea x-model="form.bio" rows="3" placeholder="Présentez votre parcours et votre ambition pour ce clash..." class="w-full px-3.5 py-2.5 bg-[#0C0C18] border border-rcs-border text-white rounded-xl focus:border-rcs-orange focus:outline-none"></textarea>
+          <textarea name="bio" rows="3" placeholder="Présentez votre parcours et votre ambition pour ce clash..." class="w-full px-3.5 py-2.5 bg-[#0C0C18] border border-rcs-border text-white rounded-xl focus:border-rcs-orange focus:outline-none"></textarea>
         </div>
         <div class="p-4 rounded-xl bg-slate-900/80 border border-slate-800 text-[11px] text-slate-300">
-          ℹ️ <em>Après la validation de votre dossier, vous pourrez déposer directement vos fichiers vidéo MP4 et audio MP3 haute qualité dans votre Espace Candidat personnel.</em>
+          ℹ️ <em>Après votre inscription, vous accéderez directement à votre Espace Candidat pour ajouter votre photo de profil, votre vidéo et votre extrait audio.</em>
         </div>
       </div>
 
@@ -182,16 +186,16 @@
         </button>
 
         <button
-          type="button"
+          type="submit"
           x-show="etape === 3"
-          @click="soumettre()"
           class="btn-clash-pink text-xs py-2.5 px-6 font-clash font-bold"
         >
           ✓ Soumettre ma candidature
         </button>
       </div>
 
-    </div>
+    </form>
+    {% endif %}
 
   </div>
 

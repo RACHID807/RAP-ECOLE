@@ -1,35 +1,265 @@
 """
-Service de synchronisation avec la base de données SQLite/PostgreSQL.
-Garantit que chaque vote Wave, chaque candidat et chaque transaction
-soit persisté de manière permanente sur le disque.
+Service complet de synchronisation avec la base de données SQLite/PostgreSQL.
+Assure que chaque inscription, profil, vote Wave, duel et transaction
+soit persisté de manière permanente et visible sur le site et dans l'admin.
 """
 
 from django.utils import timezone
+from django.contrib.auth.hashers import make_password, check_password
+from django.db.models import Sum
 from .models import Categorie, Etablissement, Candidat, Vote, Duel, Transaction, Annonce
-from .data import CATEGORIES as DATA_CATEGORIES, ETABLISSEMENTS as DATA_ETABLISSEMENTS
+from .data import CATEGORIES as DATA_CATEGORIES, ETABLISSEMENTS as DATA_ETABLISSEMENTS, PHASES
 
 
 def initialiser_base_si_vide():
     """Remplit les catégories et établissements par défaut si la base est neuve."""
     if Categorie.objects.count() == 0:
         for cat in DATA_CATEGORIES:
-            Categorie.objects.create(
+            Categorie.objects.get_or_create(
                 id=cat['id'],
-                nom=cat['nom'],
-                slug=cat['slug'],
-                description=cat.get('description', '')
+                defaults={
+                    'nom': cat['nom'],
+                    'slug': cat['slug'],
+                    'description': cat.get('description', ''),
+                }
             )
 
     if Etablissement.objects.count() == 0:
         for etab in DATA_ETABLISSEMENTS:
             cat_obj = Categorie.objects.filter(id=etab.get('categorie_id')).first()
-            Etablissement.objects.create(
+            Etablissement.objects.get_or_create(
                 id=etab['id'],
-                nom=etab['nom'],
-                commune=etab['commune'],
-                ville=etab['ville'],
-                categorie=cat_obj
+                defaults={
+                    'nom': etab['nom'],
+                    'commune': etab['commune'],
+                    'ville': etab['ville'],
+                    'categorie': cat_obj,
+                }
             )
+
+
+def _format_candidat(c, rang=1):
+    """Transforme un objet ORM Candidat en dictionnaire compatible avec tous les templates."""
+    if not c:
+        return None
+    photo = ''
+    if c.photo_fichier:
+        try:
+            photo = c.photo_fichier.url
+        except Exception:
+            photo = c.photo_url or ''
+    elif c.photo_url:
+        photo = c.photo_url
+
+    etab_nom = c.etablissement.nom if c.etablissement else 'Établissement'
+    etab_commune = c.etablissement.commune if c.etablissement else 'Abidjan'
+    etab_ville = c.etablissement.ville if c.etablissement else "Côte d'Ivoire"
+    cat_nom = c.categorie.nom if c.categorie else 'Compétition'
+    cat_slug = c.categorie.slug if c.categorie else 'lycee'
+
+    return {
+        'id': c.id,
+        'nom_artistique': c.nom_artistique,
+        'prenom': c.prenom,
+        'nom': c.nom,
+        'email': c.email,
+        'telephone': c.telephone,
+        'age': c.age or '',
+        'style': c.style or 'Freestyle',
+        'bio': c.bio,
+        'votes': c.votes,
+        'rang': rang or c.rang or 1,
+        'statut': c.statut,
+        'date_inscription': c.date_inscription.strftime("%d/%m/%Y à %H:%M") if c.date_inscription else '',
+        'photo_url': photo,
+        'video_url': c.video_url or '',
+        'video_titre': c.video_titre or '',
+        'video_poster': photo,
+        'audio_url': c.audio_url or '',
+        'audio_titre': c.audio_titre or '',
+        'etablissement_id': c.etablissement_id,
+        'etablissement_nom': etab_nom,
+        'commune': etab_commune,
+        'ville': etab_ville,
+        'etablissement': {
+            'id': c.etablissement_id,
+            'nom': etab_nom,
+            'commune': etab_commune,
+            'ville': etab_ville,
+        },
+        'categorie_id': c.categorie_id,
+        'categorie_nom': cat_nom,
+        'categorie': {
+            'id': c.categorie_id,
+            'nom': cat_nom,
+            'slug': cat_slug,
+        },
+        'stats': {
+            'duels_gagnes': 0,
+            'duels_perdus': 0,
+            'taux_victoire': 0,
+        },
+    }
+
+
+def get_all_candidats_db(seulement_valides=False):
+    """Retourne tous les candidats depuis la base de données, triés par votes."""
+    initialiser_base_si_vide()
+    qs = Candidat.objects.select_related('etablissement', 'categorie').order_by('-votes', '-id')
+    if seulement_valides:
+        qs = qs.filter(statut='valide')
+    return [_format_candidat(c, rang=idx + 1) for idx, c in enumerate(qs)]
+
+
+def get_candidat_db(candidat_id):
+    """Retourne un candidat précis depuis la base de données."""
+    initialiser_base_si_vide()
+    c = Candidat.objects.select_related('etablissement', 'categorie').filter(id=candidat_id).first()
+    if not c:
+        return None
+    # Calcul rapide du rang
+    tous_ids = list(Candidat.objects.order_by('-votes', '-id').values_list('id', flat=True))
+    rang = (tous_ids.index(c.id) + 1) if c.id in tous_ids else 1
+    return _format_candidat(c, rang=rang)
+
+
+def inscrire_candidat_db(
+    prenom, nom, nom_artistique, email, telephone, mot_de_passe='',
+    categorie_id=None, etablissement_id=None, style='Freestyle',
+    titre_morceau='', bio='', statut='valide'
+):
+    """Enregistre un nouveau candidat de façon permanente en base de données."""
+    initialiser_base_si_vide()
+    cat_obj = Categorie.objects.filter(id=categorie_id).first() if categorie_id else Categorie.objects.first()
+    etab_obj = Etablissement.objects.filter(id=etablissement_id).first() if etablissement_id else None
+
+    mdp_hash = make_password(mot_de_passe) if mot_de_passe else ''
+
+    candidat = Candidat.objects.create(
+        nom_artistique=nom_artistique.strip(),
+        prenom=prenom.strip(),
+        nom=nom.strip(),
+        email=email.strip().lower(),
+        telephone=telephone.strip(),
+        mot_de_passe=mdp_hash,
+        categorie=cat_obj,
+        etablissement=etab_obj,
+        style=(style or 'Freestyle').strip(),
+        audio_titre=(titre_morceau or '').strip(),
+        bio=(bio or '').strip(),
+        statut=statut,
+    )
+    return _format_candidat(candidat)
+
+
+def authentifier_candidat_db(identifiant, mot_de_passe):
+    """Vérifie les identifiants (email ou téléphone) et mot de passe d'un candidat."""
+    ident = (identifiant or '').strip().lower()
+    if not ident:
+        return None
+    c = Candidat.objects.filter(email__iexact=ident).first() or Candidat.objects.filter(telephone=identifiant.strip()).first()
+    if not c:
+        return None
+    # Si un mot de passe est enregistré, on le vérifie
+    if c.mot_de_passe:
+        if not mot_de_passe or not check_password(mot_de_passe, c.mot_de_passe):
+            return None
+    return _format_candidat(c)
+
+
+def mettre_a_jour_profil_db(candidat_id, nom_artistique=None, prenom=None, nom=None, style=None, age=None, bio=None, photo_fichier=None):
+    """Met à jour le profil et/ou la photo du candidat en base."""
+    c = Candidat.objects.filter(id=candidat_id).first()
+    if not c:
+        return None
+    if nom_artistique is not None and nom_artistique.strip():
+        c.nom_artistique = nom_artistique.strip()
+    if prenom is not None:
+        c.prenom = prenom.strip()
+    if nom is not None:
+        c.nom = nom.strip()
+    if style is not None:
+        c.style = style.strip()
+    if age not in (None, ''):
+        try:
+            c.age = int(age)
+        except ValueError:
+            pass
+    if bio is not None:
+        c.bio = bio.strip()
+    if photo_fichier:
+        c.photo_fichier = photo_fichier
+    c.save()
+    return get_candidat_db(c.id)
+
+
+def mettre_a_jour_medias_db(candidat_id, video_titre=None, video_url=None, audio_titre=None, audio_url=None):
+    """Met à jour les titres et URLs audio/vidéo du candidat."""
+    c = Candidat.objects.filter(id=candidat_id).first()
+    if not c:
+        return None
+    if video_titre is not None:
+        c.video_titre = video_titre.strip()
+    if video_url is not None and video_url.strip():
+        c.video_url = video_url.strip()
+    if audio_titre is not None:
+        c.audio_titre = audio_titre.strip()
+    if audio_url is not None and audio_url.strip():
+        c.audio_url = audio_url.strip()
+    c.save()
+    return get_candidat_db(c.id)
+
+
+def get_all_duels_db():
+    """Retourne tous les duels depuis la base de données."""
+    duels = Duel.objects.select_related('candidat1', 'candidat2').order_by('-id')
+    result = []
+    for d in duels:
+        total = d.votes1 + d.votes2
+        result.append({
+            'id': d.id,
+            'titre': d.titre or f"{d.candidat1.nom_artistique} vs {d.candidat2.nom_artistique}",
+            'phase': d.phase,
+            'votes1': d.votes1,
+            'votes2': d.votes2,
+            'pct1': round((d.votes1 / total) * 100) if total > 0 else 50,
+            'pct2': round((d.votes2 / total) * 100) if total > 0 else 50,
+            'statut': d.statut,
+            'temps_restant': d.temps_restant,
+            'candidat1_id': d.candidat1_id,
+            'candidat2_id': d.candidat2_id,
+            'candidat1': _format_candidat(d.candidat1),
+            'candidat2': _format_candidat(d.candidat2),
+        })
+    return result
+
+
+def get_duel_db(duel_id):
+    """Retourne un duel précis depuis la base de données."""
+    for d in get_all_duels_db():
+        if d['id'] == duel_id:
+            return d
+    return None
+
+
+def _format_vote(v):
+    local_dt = timezone.localtime(v.date_creation) if v.date_creation else timezone.localtime(timezone.now())
+    return {
+        'id': v.id,
+        'votant_nom': v.votant_nom,
+        'votant_email': v.votant_email,
+        'votant_telephone': v.votant_telephone,
+        'candidat_id': v.candidat_id,
+        'candidat_nom': v.candidat_nom,
+        'montant': v.montant,
+        'voix': v.voix,
+        'methode': v.methode,
+        'statut': v.statut,
+        'date_heure': local_dt.strftime("%d/%m/%Y à %H:%M:%S"),
+        'heure_precise': local_dt.strftime("%H:%M:%S"),
+        'date_validation': timezone.localtime(v.date_validation).strftime("%d/%m/%Y à %H:%M:%S") if v.date_validation else None,
+        'email_envoye': v.email_envoye,
+    }
 
 
 def sauvegarder_vote_db(votant_nom, votant_email, votant_telephone, candidat_id, montant=500, nb_voix=1, methode='Wave CI'):
@@ -41,15 +271,26 @@ def sauvegarder_vote_db(votant_nom, votant_email, votant_telephone, candidat_id,
     vote = Vote.objects.create(
         candidat=candidat_obj,
         candidat_nom=candidat_nom,
-        votant_nom=votant_nom,
-        votant_email=votant_email,
-        votant_telephone=votant_telephone,
+        votant_nom=votant_nom.strip() or "Supporter Anonyme",
+        votant_email=votant_email.strip(),
+        votant_telephone=votant_telephone.strip(),
         montant=montant,
         voix=nb_voix,
         methode=methode,
         statut='en_attente'
     )
-    return vote
+    return _format_vote(vote)
+
+
+def get_all_votes_db():
+    """Retourne tous les votes de la base de données."""
+    return [_format_vote(v) for v in Vote.objects.all().order_by('-id')]
+
+
+def get_vote_db(vote_id):
+    """Retourne un vote par son id."""
+    v = Vote.objects.filter(id=vote_id).first()
+    return _format_vote(v) if v else None
 
 
 def valider_vote_db(vote_id):
@@ -72,7 +313,7 @@ def valider_vote_db(vote_id):
         vote.candidat.save()
 
     # Enregistrement de la transaction
-    ref = f"WAVE-{vote.id:04d}-{vote.votant_telephone[-4:] if len(vote.votant_telephone)>=4 else '0000'}"
+    ref = f"WAVE-{vote.id:04d}-{vote.votant_telephone[-4:] if len(vote.votant_telephone) >= 4 else '0000'}"
     Transaction.objects.get_or_create(
         reference=ref,
         defaults={
@@ -85,3 +326,59 @@ def valider_vote_db(vote_id):
     )
 
     return True, "Vote validé avec succès en base de données."
+
+
+def marquer_email_envoye_db(vote_id):
+    Vote.objects.filter(id=vote_id).update(email_envoye=True)
+
+
+def get_all_transactions_db():
+    """Retourne toutes les transactions validées."""
+    return [
+        {
+            'id': t.id,
+            'reference': t.reference,
+            'candidat': t.candidat_nom,
+            'operateur': t.operateur,
+            'telephone': t.telephone,
+            'montant': t.montant,
+            'date': timezone.localtime(t.date).strftime("%d/%m/%Y à %H:%M") if t.date else '',
+            'vote_id': t.vote_id,
+        }
+        for t in Transaction.objects.all().order_by('-date')
+    ]
+
+
+def get_stats_db():
+    """Calcule les statistiques réelles directement depuis la base de données."""
+    initialiser_base_si_vide()
+    total_candidats = Candidat.objects.count()
+    total_votes = Candidat.objects.aggregate(s=Sum('votes'))['s'] or 0
+    total_duels = Duel.objects.count()
+    duels_en_cours = Duel.objects.filter(statut='en_cours').count()
+    etablissements = Etablissement.objects.count()
+    categories = Categorie.objects.count() or 3
+    montant_transactions = Transaction.objects.aggregate(s=Sum('montant'))['s'] or 0
+    return {
+        'total_candidats': total_candidats,
+        'total_votes': total_votes,
+        'votes_premium': total_votes,
+        'total_duels': total_duels,
+        'duels_en_cours': duels_en_cours,
+        'etablissements': etablissements,
+        'categories': categories,
+        'montant_transactions': montant_transactions,
+    }
+
+
+def get_categories_db():
+    initialiser_base_si_vide()
+    return [{'id': c.id, 'nom': c.nom, 'slug': c.slug, 'description': c.description} for c in Categorie.objects.all().order_by('id')]
+
+
+def get_etablissements_db():
+    initialiser_base_si_vide()
+    return [
+        {'id': e.id, 'nom': e.nom, 'commune': e.commune, 'ville': e.ville, 'categorie_id': e.categorie_id}
+        for e in Etablissement.objects.all().order_by('id')
+    ]

@@ -47,6 +47,10 @@ class Candidat(models.Model):
     nom_artistique = models.CharField(max_length=150)
     prenom = models.CharField(max_length=150, blank=True)
     nom = models.CharField(max_length=150, blank=True)
+    email = models.EmailField(blank=True, default='')
+    telephone = models.CharField(max_length=30, blank=True, default='')
+    mot_de_passe = models.CharField(max_length=255, blank=True, default='')
+    age = models.PositiveIntegerField(null=True, blank=True)
     etablissement = models.ForeignKey(Etablissement, on_delete=models.SET_NULL, null=True, blank=True, related_name='candidats')
     categorie = models.ForeignKey(Categorie, on_delete=models.SET_NULL, null=True, blank=True, related_name='candidats')
     

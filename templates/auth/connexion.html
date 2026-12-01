@@ -4,7 +4,7 @@
 {% block content %}
 <!--
   Page d'authentification pour les candidats.
-  Charte officielle sombre & électrique RCS, prête pour django.contrib.auth.
+  Charte officielle sombre & électrique RCS, connectée à la base de données.
 -->
 <div class="py-16 bg-[#0A0A14] min-h-screen flex items-center justify-center px-4">
   <div class="max-w-md w-full carte-rcs p-8 bg-[#131326] border-rcs-border shadow-2xl rounded-2xl">
@@ -19,17 +19,26 @@
       </p>
     </div>
 
-    <!-- Formulaire d'authentification -->
-    <form action="{% url 'espace_candidat' %}" method="get" class="space-y-4 text-xs">
+    {% if erreur %}
+    <div class="mb-5 p-3.5 rounded-xl bg-rose-950/70 border border-rose-700 text-rose-200 text-xs flex items-center gap-2.5">
+      <span>⚠️</span>
+      <span>{{ erreur }}</span>
+    </div>
+    {% endif %}
+
+    <!-- Formulaire d'authentification réel -->
+    <form action="{% url 'connexion' %}" method="POST" class="space-y-4 text-xs">
+      {% csrf_token %}
       <div>
         <label for="identifiant" class="block font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-          Identifiant / Adresse courriel
+          Adresse courriel ou Téléphone
         </label>
         <input
           id="identifiant"
-          type="email"
+          name="identifiant"
+          type="text"
           required
-          placeholder="votre-email@exemple.ci"
+          placeholder="votre-email@exemple.ci ou 07..."
           class="w-full px-4 py-2.5 bg-[#0C0C18] border border-rcs-border text-white placeholder-slate-500 rounded-xl focus:border-rcs-orange focus:ring-1 focus:ring-rcs-orange focus:outline-none text-xs"
         />
       </div>
@@ -39,10 +48,10 @@
           <label for="motdepasse" class="block font-semibold text-slate-300 uppercase tracking-wider">
             Mot de passe
           </label>
-          <a href="#" class="text-[11px] text-rcs-orange hover:underline font-medium">Mot de passe oublié ?</a>
         </div>
         <input
           id="motdepasse"
+          name="mot_de_passe"
           type="password"
           required
           placeholder="••••••••••••"

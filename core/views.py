@@ -1,22 +1,21 @@
 """
 Vues de l'application 'core'.
-Toutes les données fictives ont été retirées.
-Les vues transmettent les données de la base (actuellement vides)
-et gèrent proprement les cas où aucun candidat ou duel n'est encore enregistré.
+Toutes les données (candidats, votes, duels, transactions, établissements)
+sont lues et persistées en base de données Django via db_service.
 """
 
 from functools import wraps
 from django.shortcuts import render, redirect
 from django.urls import reverse
 from django.http import Http404
-from django.contrib import messages
-from .data import (
-    CATEGORIES, ETABLISSEMENTS, CANDIDATS, DUELS, VOTES_PACKAGES,
-    ANNONCES, STATS_GENERALES, PHASES, WAVE_PAY_URL, MESSAGE_DEFILANT, WHATSAPP_URL,
-    VOTES, TRANSACTIONS,
-    get_candidat_by_id, get_duel_by_id, enrich_candidat,
-    get_all_candidats_enriched, get_all_duels_enriched,
-    ajouter_vote, valider_vote_admin, get_all_votes, get_vote_by_id,
+from .data import VOTES_PACKAGES, ANNONCES, PHASES, WAVE_PAY_URL
+from .db_service import (
+    get_all_candidats_db, get_candidat_db, inscrire_candidat_db,
+    authentifier_candidat_db, mettre_a_jour_profil_db, mettre_a_jour_medias_db,
+    get_all_duels_db, get_duel_db,
+    sauvegarder_vote_db, get_all_votes_db, get_vote_db, valider_vote_db,
+    marquer_email_envoye_db, get_all_transactions_db, get_stats_db,
+    get_categories_db, get_etablissements_db,
 )
 from .brevo_service import envoyer_confirmation_vote_brevo
 
@@ -25,28 +24,18 @@ from .brevo_service import envoyer_confirmation_vote_brevo
 # ---------------------------------------------------------------------------
 
 def home(request):
-    """
-    Page d'accueil : affiche les participants et les duels actifs s'ils existent,
-    ou des états d'invitation à l'inscription si la plateforme vient d'ouvrir.
-    """
-    all_candidats = get_all_candidats_enriched()
-    candidats_top = sorted(all_candidats, key=lambda c: c.get('votes', 0), reverse=True)[:4]
-    duels_actifs = [d for d in get_all_duels_enriched() if d and d.get('statut') == 'en_cours']
-
-    # Calcul dynamique des statistiques
-    stats = dict(STATS_GENERALES)
-    stats['total_candidats'] = len(all_candidats)
-    stats['total_votes'] = sum(c.get('votes', 0) for c in all_candidats)
-    stats['total_duels'] = len(DUELS)
-    stats['duels_en_cours'] = len(duels_actifs)
-    stats['etablissements'] = len(ETABLISSEMENTS)
+    """Page d'accueil : affiche les participants et les duels actifs depuis la base."""
+    all_candidats = get_all_candidats_db(seulement_valides=True)
+    candidats_top = all_candidats[:4]
+    duels_actifs = [d for d in get_all_duels_db() if d and d.get('statut') == 'en_cours']
+    stats = get_stats_db()
 
     contexte = {
         'candidats_top': candidats_top,
         'duels_actifs': duels_actifs,
         'stats': stats,
         'phases': PHASES,
-        'categories': CATEGORIES,
+        'categories': get_categories_db(),
         'annonces': ANNONCES,
     }
     return render(request, 'home.html', contexte)
@@ -55,22 +44,20 @@ def home(request):
 def candidats_list(request):
     """Liste de tous les candidats inscrits."""
     contexte = {
-        'candidats': get_all_candidats_enriched(),
-        'categories': CATEGORIES,
+        'candidats': get_all_candidats_db(seulement_valides=True),
+        'categories': get_categories_db(),
     }
     return render(request, 'candidats/liste.html', contexte)
 
 
 def candidat_detail(request, pk):
     """Fiche individuelle d'un candidat avec sa photo, sa vidéo et son extrait audio."""
-    candidat_brut = get_candidat_by_id(pk)
-    if not candidat_brut:
-        raise Http404("Le profil de ce candidat est introuvable ou n'a pas encore été validé.")
-
-    candidat = enrich_candidat(candidat_brut)
+    candidat = get_candidat_db(pk)
+    if not candidat:
+        raise Http404("Le profil de ce candidat est introuvable.")
 
     duels_associes = [
-        d for d in get_all_duels_enriched()
+        d for d in get_all_duels_db()
         if d and (d.get('candidat1_id') == pk or d.get('candidat2_id') == pk)
     ]
 
@@ -85,14 +72,14 @@ def candidat_detail(request, pk):
 def duels_list(request):
     """Liste des duels de clash."""
     contexte = {
-        'duels': get_all_duels_enriched(),
+        'duels': get_all_duels_db(),
     }
     return render(request, 'duels/liste.html', contexte)
 
 
 def duel_detail(request, pk):
     """Page face-à-face d'un duel."""
-    duel = get_duel_by_id(pk)
+    duel = get_duel_db(pk)
     if not duel:
         raise Http404("Cette confrontation est introuvable.")
 
@@ -106,11 +93,10 @@ def duel_detail(request, pk):
 def vote_page(request, candidat_id):
     """
     Espace de vote pour un candidat sélectionné.
-    Gère la sélection du pack Wave à 500 FCFA, la saisie des coordonnées de paiement,
-    et la transmission du vote en attente de vérification administrative.
+    Restriction de montant minimum à partir de 500 FCFA (1 voix = 500 FCFA).
     """
-    candidat_brut = get_candidat_by_id(candidat_id)
-    if not candidat_brut:
+    candidat = get_candidat_db(candidat_id)
+    if not candidat:
         candidat = {
             'id': candidat_id,
             'nom_artistique': f"Candidat #{candidat_id}",
@@ -122,10 +108,8 @@ def vote_page(request, candidat_id):
             'audio_url': '',
             'etablissement': {'nom': 'Établissement scolaire / universitaire'},
             'commune': 'Abidjan',
-            'ville': 'Côte d\'Ivoire',
+            'ville': "Côte d'Ivoire",
         }
-    else:
-        candidat = enrich_candidat(candidat_brut)
 
     vote_enregistre = None
     erreur_vote = None
@@ -134,19 +118,22 @@ def vote_page(request, candidat_id):
         votant_nom = request.POST.get('votant_nom', '').strip()
         votant_email = request.POST.get('votant_email', '').strip()
         votant_telephone = request.POST.get('votant_telephone', '').strip()
-        package_id = request.POST.get('package_id', 'pass_solo')
+        montant_raw = request.POST.get('montant', '').strip()
 
-        # Trouver le pack choisi
-        pack_choisi = next((p for p in VOTES_PACKAGES if p['id'] == package_id), VOTES_PACKAGES[0])
-        montant = pack_choisi['prix']
-        voix = pack_choisi['votes']
+        try:
+            montant = int(montant_raw) if montant_raw else 500
+        except ValueError:
+            montant = 0
 
-        if not votant_telephone:
+        if montant < 500:
+            erreur_vote = "Le montant minimum pour voter est de 500 F."
+        elif not votant_telephone:
             erreur_vote = "Veuillez indiquer le numéro de téléphone utilisé pour le paiement Wave."
         elif not votant_email:
-            erreur_vote = "Veuillez renseigner votre adresse courriel pour recevoir la confirmation Brevo."
+            erreur_vote = "Veuillez renseigner votre adresse courriel pour recevoir la confirmation."
         else:
-            vote_enregistre = ajouter_vote(
+            voix = max(1, montant // 500)
+            vote_enregistre = sauvegarder_vote_db(
                 votant_nom=votant_nom or "Supporter anonyme",
                 votant_email=votant_email,
                 votant_telephone=votant_telephone,
@@ -168,43 +155,43 @@ def vote_page(request, candidat_id):
 
 def classement(request):
     """Classement officiel (Leaderboard)."""
-    tous = get_all_candidats_enriched()
-    candidats_tries = sorted(tous, key=lambda c: c.get('votes', 0), reverse=True)
+    candidats_tries = get_all_candidats_db(seulement_valides=True)
 
     contexte = {
         'candidats': candidats_tries,
-        'categories': CATEGORIES,
+        'categories': get_categories_db(),
     }
     return render(request, 'classement/index.html', contexte)
 
 
 # ---------------------------------------------------------------------------
-# 2. ESPACE CANDIDAT
+# 2. ESPACE CANDIDAT (SESSION RÉELLE)
 # ---------------------------------------------------------------------------
 
+def _get_candidat_connecte(request):
+    """Récupère le candidat connecté en session."""
+    cid = request.session.get('candidat_id')
+    if not cid:
+        return None
+    return get_candidat_db(cid)
+
+
 def espace_candidat(request):
-    """Tableau de bord personnel du candidat."""
-    all_cands = get_all_candidats_enriched()
-    candidat = all_cands[0] if all_cands else {
-        'id': 0,
-        'nom_artistique': 'Nouveau Candidat',
-        'prenom': 'Prénom',
-        'nom': 'Nom',
-        'votes': 0,
-        'rang': 0,
-        'style': 'À définir',
-        'photo_url': '',
-        'etablissement': {'nom': 'Aucun établissement sélectionné'},
-        'commune': '',
-        'ville': '',
-        'stats': {'duels_gagnes': 0, 'duels_perdus': 0, 'taux_victoire': 0},
-    }
+    """Tableau de bord personnel du candidat connecté."""
+    candidat = _get_candidat_connecte(request)
+    if not candidat:
+        return redirect('connexion')
+
+    duels_candidat = [
+        d for d in get_all_duels_db()
+        if d.get('candidat1_id') == candidat['id'] or d.get('candidat2_id') == candidat['id']
+    ]
 
     contexte = {
         'candidat': candidat,
         'notifications': ANNONCES,
-        'stats': STATS_GENERALES,
-        'duels': [],
+        'stats': get_stats_db(),
+        'duels': duels_candidat,
         'active_page': 'dashboard',
     }
     return render(request, 'espace_candidat/dashboard.html', contexte)
@@ -212,25 +199,29 @@ def espace_candidat(request):
 
 def candidat_profil(request):
     """Mise à jour du profil et photo de profil du candidat."""
-    all_cands = get_all_candidats_enriched()
-    candidat = all_cands[0] if all_cands else {
-        'id': 0,
-        'nom_artistique': '',
-        'prenom': '',
-        'nom': '',
-        'age': '',
-        'style': '',
-        'bio': '',
-        'photo_url': '',
-        'etablissement': {'nom': ''},
-        'commune': '',
-        'ville': '',
-    }
+    candidat = _get_candidat_connecte(request)
+    if not candidat:
+        return redirect('connexion')
+
+    succes = False
+    if request.method == 'POST':
+        candidat = mettre_a_jour_profil_db(
+            candidat_id=candidat['id'],
+            nom_artistique=request.POST.get('nom_artistique'),
+            prenom=request.POST.get('prenom'),
+            nom=request.POST.get('nom'),
+            style=request.POST.get('style'),
+            age=request.POST.get('age'),
+            bio=request.POST.get('bio'),
+            photo_fichier=request.FILES.get('photo_fichier'),
+        )
+        succes = True
 
     contexte = {
         'candidat': candidat,
-        'etablissements': ETABLISSEMENTS,
-        'categories': CATEGORIES,
+        'etablissements': get_etablissements_db(),
+        'categories': get_categories_db(),
+        'succes_profil': succes,
         'active_page': 'profil',
     }
     return render(request, 'espace_candidat/profil.html', contexte)
@@ -238,19 +229,24 @@ def candidat_profil(request):
 
 def candidat_medias(request):
     """Dépôt de la vidéo et de l'extrait audio du candidat."""
-    all_cands = get_all_candidats_enriched()
-    candidat = all_cands[0] if all_cands else {
-        'id': 0,
-        'nom_artistique': '',
-        'audio_titre': '',
-        'audio_url': '',
-        'video_titre': '',
-        'video_url': '',
-        'video_poster': '',
-    }
+    candidat = _get_candidat_connecte(request)
+    if not candidat:
+        return redirect('connexion')
+
+    succes = False
+    if request.method == 'POST':
+        candidat = mettre_a_jour_medias_db(
+            candidat_id=candidat['id'],
+            video_titre=request.POST.get('video_titre'),
+            video_url=request.POST.get('video_url'),
+            audio_titre=request.POST.get('audio_titre'),
+            audio_url=request.POST.get('audio_url'),
+        )
+        succes = True
 
     contexte = {
         'candidat': candidat,
+        'succes_medias': succes,
         'active_page': 'medias',
     }
     return render(request, 'espace_candidat/medias.html', contexte)
@@ -258,9 +254,17 @@ def candidat_medias(request):
 
 def candidat_duels_view(request):
     """Historique des confrontations du candidat."""
+    candidat = _get_candidat_connecte(request)
+    if not candidat:
+        return redirect('connexion')
+
+    duels_candidat = [
+        d for d in get_all_duels_db()
+        if d.get('candidat1_id') == candidat['id'] or d.get('candidat2_id') == candidat['id']
+    ]
     contexte = {
-        'candidat': get_all_candidats_enriched()[0] if get_all_candidats_enriched() else None,
-        'duels': [],
+        'candidat': candidat,
+        'duels': duels_candidat,
         'active_page': 'duels',
     }
     return render(request, 'espace_candidat/duels.html', contexte)
@@ -268,24 +272,27 @@ def candidat_duels_view(request):
 
 def candidat_notifications(request):
     """Notifications officielles."""
+    candidat = _get_candidat_connecte(request)
+    if not candidat:
+        return redirect('connexion')
+
     contexte = {
         'annonces': ANNONCES,
-        'candidat': get_all_candidats_enriched()[0] if get_all_candidats_enriched() else None,
+        'candidat': candidat,
         'active_page': 'notifications',
     }
     return render(request, 'espace_candidat/notifications.html', contexte)
 
 
-# Mot de passe secret pour l'accès au panneau d'administration
+# ---------------------------------------------------------------------------
+# 3. PANNEAU ADMIN (ACCÈS SÉCURISÉ)
+# ---------------------------------------------------------------------------
+
 ADMIN_PASSWORD = 'adminrap_ec@le'
 
 
 def admin_required(view_func):
-    """
-    Décorateur de sécurité pour l'espace administration.
-    Vérifie si la session en cours a validé le mot de passe 'adminrap_ec@le'.
-    Redirige vers l'écran de connexion admin si non authentifié.
-    """
+    """Décorateur de sécurité pour l'espace administration."""
     @wraps(view_func)
     def _wrapped(request, *args, **kwargs):
         if not request.session.get('admin_logged_in'):
@@ -294,16 +301,8 @@ def admin_required(view_func):
     return _wrapped
 
 
-# ---------------------------------------------------------------------------
-# 3. PANNEAU ADMIN (ACCÈS SÉCURISÉ)
-# ---------------------------------------------------------------------------
-
 def admin_login(request):
-    """
-    Page d'authentification pour le comité d'organisation.
-    Vérifie la conformité du mot de passe 'adminrap_ec@le'.
-    """
-    # Si déjà connecté, rediriger directement vers le dashboard
+    """Page d'authentification pour le comité d'organisation."""
     if request.session.get('admin_logged_in'):
         return redirect('admin_dashboard')
 
@@ -326,9 +325,7 @@ def admin_login(request):
 
 
 def admin_logout(request):
-    """
-    Déconnexion sécurisée de la session administrateur.
-    """
+    """Déconnexion sécurisée de la session administrateur."""
     if 'admin_logged_in' in request.session:
         del request.session['admin_logged_in']
     return redirect('admin_login')
@@ -338,11 +335,11 @@ def admin_logout(request):
 def admin_dashboard(request):
     """Vue d'ensemble de l'administration."""
     contexte = {
-        'stats': STATS_GENERALES,
-        'candidats': get_all_candidats_enriched(),
-        'duels': get_all_duels_enriched(),
+        'stats': get_stats_db(),
+        'candidats': get_all_candidats_db(),
+        'duels': get_all_duels_db(),
         'phases': PHASES,
-        'transactions': TRANSACTIONS,
+        'transactions': get_all_transactions_db(),
         'annonces': ANNONCES,
         'active_page': 'dashboard',
     }
@@ -351,11 +348,29 @@ def admin_dashboard(request):
 
 @admin_required
 def admin_candidats(request):
-    """Gestion des candidats."""
+    """Gestion des candidats (lecture et ajout réel en base de données)."""
+    succes = None
+    if request.method == 'POST':
+        nom_artistique = request.POST.get('nom_artistique', '').strip()
+        if nom_artistique:
+            inscrire_candidat_db(
+                prenom=request.POST.get('prenom', ''),
+                nom=request.POST.get('nom', ''),
+                nom_artistique=nom_artistique,
+                email=request.POST.get('email', ''),
+                telephone=request.POST.get('telephone', ''),
+                categorie_id=request.POST.get('categorie') or None,
+                etablissement_id=request.POST.get('etablissement') or None,
+                style=request.POST.get('style', 'Freestyle'),
+                statut='valide',
+            )
+            succes = f"Le candidat « {nom_artistique} » a bien été enregistré."
+
     contexte = {
-        'candidats': get_all_candidats_enriched(),
-        'categories': CATEGORIES,
-        'etablissements': ETABLISSEMENTS,
+        'candidats': get_all_candidats_db(),
+        'categories': get_categories_db(),
+        'etablissements': get_etablissements_db(),
+        'succes_ajout': succes,
         'active_page': 'candidats',
     }
     return render(request, 'admin_panel/candidats.html', contexte)
@@ -363,15 +378,11 @@ def admin_candidats(request):
 
 @admin_required
 def admin_votes(request):
-    """
-    Journal de contrôle et de validation des votes par l'administration.
-    Permet de vérifier le numéro Wave et l'heure exacte du paiement
-    avant de valider le vote et d'envoyer l'email Brevo.
-    """
+    """Journal de contrôle et de validation des votes par l'administration."""
     message_succes = request.GET.get('succes')
     contexte = {
-        'votes': get_all_votes(),
-        'stats': STATS_GENERALES,
+        'votes': get_all_votes_db(),
+        'stats': get_stats_db(),
         'message_succes': message_succes,
         'active_page': 'votes',
     }
@@ -380,19 +391,14 @@ def admin_votes(request):
 
 @admin_required
 def admin_valider_vote(request, vote_id):
-    """
-    Action administrateur : validation d'un vote après pointage du paiement Wave.
-    Incrémente les voix du candidat, met à jour les transactions et envoie
-    automatiquement le courriel de confirmation au votant via Brevo.
-    """
-    vote = get_vote_by_id(vote_id)
+    """Validation d'un vote après pointage du paiement Wave."""
+    vote = get_vote_db(vote_id)
     if not vote:
         raise Http404("Vote introuvable.")
 
-    succes, msg = valider_vote_admin(vote_id)
+    succes, msg = valider_vote_db(vote_id)
 
     if succes:
-        # Envoi de la notification courriel via Brevo
         email_ok, email_msg = envoyer_confirmation_vote_brevo(
             votant_nom=vote.get('votant_nom'),
             votant_email=vote.get('votant_email'),
@@ -401,8 +407,8 @@ def admin_valider_vote(request, vote_id):
             montant=vote.get('montant', 500),
             telephone=vote.get('votant_telephone'),
         )
-        vote['email_envoye'] = email_ok
-        vote['email_msg'] = email_msg
+        if email_ok:
+            marquer_email_envoye_db(vote_id)
         texte_retour = f"Le vote #{vote_id} de {vote.get('votant_nom')} (+{vote.get('voix')} voix) a été validé ! {email_msg}"
     else:
         texte_retour = msg
@@ -414,9 +420,9 @@ def admin_valider_vote(request, vote_id):
 def admin_duels(request):
     """Gestion des duels."""
     contexte = {
-        'duels': get_all_duels_enriched(),
+        'duels': get_all_duels_db(),
         'phases': PHASES,
-        'candidats': get_all_candidats_enriched(),
+        'candidats': get_all_candidats_db(),
         'active_page': 'duels',
     }
     return render(request, 'admin_panel/duels.html', contexte)
@@ -425,10 +431,12 @@ def admin_duels(request):
 @admin_required
 def admin_transactions(request):
     """Suivi financier."""
+    transactions = get_all_transactions_db()
+    total_montant = sum(t.get('montant', 0) for t in transactions)
     contexte = {
-        'transactions': TRANSACTIONS,
+        'transactions': transactions,
         'vote_packages': VOTES_PACKAGES,
-        'total_montant': 0,
+        'total_montant': total_montant,
         'active_page': 'transactions',
     }
     return render(request, 'admin_panel/transactions.html', contexte)
@@ -449,26 +457,78 @@ def admin_parametres(request):
     """Paramètres généraux."""
     contexte = {
         'phases': PHASES,
-        'stats': STATS_GENERALES,
+        'stats': get_stats_db(),
         'active_page': 'parametres',
     }
     return render(request, 'admin_panel/parametres.html', contexte)
 
 
 # ---------------------------------------------------------------------------
-# 4. AUTH
+# 4. AUTHENTIFICATION & INSCRIPTION CANDIDAT
 # ---------------------------------------------------------------------------
 
 def inscription(request):
-    """Inscription candidat."""
+    """Inscription réelle d'un candidat dans la base de données + ouverture de session."""
+    erreur = None
+    inscrit = None
+
+    if request.method == 'POST':
+        prenom = request.POST.get('prenom', '').strip()
+        nom = request.POST.get('nom', '').strip()
+        nom_artistique = request.POST.get('nom_artistique', '').strip()
+        telephone = request.POST.get('telephone', '').strip()
+        email = request.POST.get('email', '').strip()
+        mot_de_passe = request.POST.get('mot_de_passe', '').strip()
+        categorie_id = request.POST.get('categorie') or None
+        etablissement_id = request.POST.get('etablissement') or None
+        style = request.POST.get('style', 'Freestyle').strip()
+        titre_morceau = request.POST.get('titre_morceau', '').strip()
+        bio = request.POST.get('bio', '').strip()
+
+        if not nom_artistique:
+            erreur = "Veuillez renseigner votre nom d'artiste."
+        elif not email and not telephone:
+            erreur = "Veuillez renseigner votre adresse courriel ou numéro de téléphone."
+        else:
+            inscrit = inscrire_candidat_db(
+                prenom=prenom,
+                nom=nom,
+                nom_artistique=nom_artistique,
+                email=email,
+                telephone=telephone,
+                mot_de_passe=mot_de_passe,
+                categorie_id=categorie_id,
+                etablissement_id=etablissement_id,
+                style=style,
+                titre_morceau=titre_morceau,
+                bio=bio,
+                statut='valide',
+            )
+            # Connecte immédiatement le candidat dans sa session pour qu'il voie son profil
+            request.session['candidat_id'] = inscrit['id']
+
     contexte = {
-        'categories': CATEGORIES,
-        'etablissements': ETABLISSEMENTS,
+        'categories': get_categories_db(),
+        'etablissements': get_etablissements_db(),
+        'erreur': erreur,
+        'inscrit': inscrit,
     }
     return render(request, 'auth/inscription.html', contexte)
 
 
 def connexion(request):
-    """Connexion utilisateur."""
-    contexte = {}
+    """Connexion réelle d'un candidat par e-mail ou téléphone + mot de passe."""
+    erreur = None
+    if request.method == 'POST':
+        identifiant = request.POST.get('identifiant', '').strip()
+        mot_de_passe = request.POST.get('mot_de_passe', '').strip()
+        candidat = authentifier_candidat_db(identifiant, mot_de_passe)
+        if candidat:
+            request.session['candidat_id'] = candidat['id']
+            return redirect('espace_candidat')
+        erreur = "Identifiant ou mot de passe incorrect. Vérifiez votre e-mail / téléphone."
+
+    contexte = {
+        'erreur': erreur,
+    }
     return render(request, 'auth/connexion.html', contexte)
