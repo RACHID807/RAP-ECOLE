@@ -97,6 +97,18 @@ DATABASES = {
     }
 }
 
+# En production : utilise PostgreSQL automatiquement si DATABASE_URL est défini
+if os.environ.get('DATABASE_URL'):
+    try:
+        import dj_database_url
+        DATABASES['default'] = dj_database_url.config(
+            default=os.environ.get('DATABASE_URL'),
+            conn_max_age=600,
+            ssl_require=True,
+        )
+    except ImportError:
+        pass
+
 AUTH_PASSWORD_VALIDATORS = [
     {'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator'},
 ]

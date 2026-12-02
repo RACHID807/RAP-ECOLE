@@ -8,10 +8,23 @@
 -->
 <div class="py-12 bg-[#0A0A14] min-h-screen" x-data="{
   etape: 1,
+  erreurLocale: '',
   suivant() {
+    this.erreurLocale = '';
+    if (this.etape === 1) {
+      const requis = ['prenom', 'nom', 'nom_artistique', 'telephone', 'email', 'mot_de_passe'];
+      for (const nomChamp of requis) {
+        const el = document.querySelector(`[name='${nomChamp}']`);
+        if (!el || !el.value.trim()) {
+          this.erreurLocale = 'Veuillez remplir tous les champs obligatoires (Prénom, Nom, Nom d\'artiste, Téléphone, Email et Mot de passe).';
+          return;
+        }
+      }
+    }
     if (this.etape < 3) this.etape += 1;
   },
   precedent() {
+    this.erreurLocale = '';
     if (this.etape > 1) this.etape -= 1;
   }
 }">
@@ -79,9 +92,14 @@
       </div>
     </div>
 
-    <!-- Formulaire étape par étape -->
-    <form method="POST" action="{% url 'inscription' %}" class="carte-rcs p-6 sm:p-8 bg-[#131326] shadow-xl border-rcs-border">
+    <!-- Formulaire étape par étape (novalidate évite le blocage silencieux sur champs cachés) -->
+    <form method="POST" action="{% url 'inscription' %}" novalidate class="carte-rcs p-6 sm:p-8 bg-[#131326] shadow-xl border-rcs-border">
       {% csrf_token %}
+
+      <div x-show="erreurLocale" x-transition class="mb-5 p-3.5 rounded-xl bg-rose-950/70 border border-rose-700 text-rose-200 text-xs flex items-center gap-2" style="display: none;">
+        <span>⚠️</span>
+        <span x-text="erreurLocale"></span>
+      </div>
 
       <!-- Étape 1 : Identité -->
       <div x-show="etape === 1" class="space-y-4 text-xs">
