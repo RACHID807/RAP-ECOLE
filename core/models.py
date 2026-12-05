@@ -55,7 +55,7 @@ class Candidat(models.Model):
     categorie = models.ForeignKey(Categorie, on_delete=models.SET_NULL, null=True, blank=True, related_name='candidats')
     
     # Médias
-    photo_url = models.CharField(max_length=500, blank=True, help_text="URL externe ou chemin d'accès de la photo")
+    photo_url = models.TextField(blank=True, help_text="URL externe ou image encodée en base64")
     photo_fichier = models.ImageField(upload_to='candidats/photos/', blank=True, null=True)
     video_url = models.CharField(max_length=500, blank=True, help_text="Lien vidéo de clash (MP4 / streaming)")
     video_titre = models.CharField(max_length=200, blank=True)
@@ -168,3 +168,24 @@ class Annonce(models.Model):
 
     def __str__(self):
         return self.titre
+
+
+class MediaStocke(models.Model):
+    """Stocke les fichiers vidéo et audio en base de données pour persister sur Render."""
+    TYPE_CHOICES = [
+        ('video', 'Vidéo'),
+        ('audio', 'Audio'),
+    ]
+    candidat = models.ForeignKey(Candidat, on_delete=models.CASCADE, related_name='medias_stockes')
+    type_media = models.CharField(max_length=20, choices=TYPE_CHOICES)
+    nom_fichier = models.CharField(max_length=255, blank=True)
+    content_type = models.CharField(max_length=100, default='application/octet-stream')
+    donnees = models.BinaryField()
+    date_ajout = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Média stocké"
+        verbose_name_plural = "Médias stockés"
+
+    def __str__(self):
+        return f"{self.type_media} - {self.candidat.nom_artistique} ({self.nom_fichier})"

@@ -114,10 +114,12 @@
             {% if candidat.video_url %}
             <video
               controls
-              poster="{{ candidat.video_poster }}"
+              playsinline
+              preload="metadata"
+              src="{{ candidat.video_url }}"
+              {% if candidat.video_poster %}poster="{{ candidat.video_poster }}"{% endif %}
               class="w-full h-64 md:h-72 object-cover"
             >
-              <source src="{{ candidat.video_url }}" type="video/mp4" />
               Votre navigateur ne prend pas en charge la lecture de vidéos.
             </video>
             {% else %}
@@ -181,10 +183,7 @@
 
             <!-- Lecteur Audio HTML5 -->
             {% if candidat.audio_url %}
-            <audio x-ref="audioTag" class="hidden">
-              <source src="{{ candidat.audio_url }}" type="audio/mp3" />
-            </audio>
-            {% endif %}
+            <audio x-ref="audioTag" src="{{ candidat.audio_url }}" preload="metadata" class="hidden"></audio>
 
             <!-- Bouton central Play / Pause Néon -->
             <button
@@ -198,6 +197,9 @@
             <span class="text-xs text-slate-300 mt-2 font-semibold" x-text="enLecture ? 'En lecture...' : 'Cliquer pour écouter l\'extrait'">
               Cliquer pour écouter l'extrait
             </span>
+            {% else %}
+            <span class="text-xs text-slate-400">Extrait audio non encore déposé par le candidat.</span>
+            {% endif %}
           </div>
         </div>
 

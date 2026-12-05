@@ -4,10 +4,12 @@ Assure que chaque inscription, profil, vote Wave, duel et transaction
 soit persisté de manière permanente et visible sur le site et dans l'admin.
 """
 
+import base64
+from io import BytesIO
 from django.utils import timezone
 from django.contrib.auth.hashers import make_password, check_password
 from django.db.models import Sum
-from .models import Categorie, Etablissement, Candidat, Vote, Duel, Transaction, Annonce
+from .models import Categorie, Etablissement, Candidat, Vote, Duel, Transaction, Annonce, MediaStocke
 from .data import CATEGORIES as DATA_CATEGORIES, ETABLISSEMENTS as DATA_ETABLISSEMENTS, PHASES
 
 
@@ -43,13 +45,13 @@ def _format_candidat(c, rang=1):
     if not c:
         return None
     photo = ''
-    if c.photo_fichier:
+    if c.photo_url:
+        photo = c.photo_url
+    elif c.photo_fichier:
         try:
             photo = c.photo_fichier.url
         except Exception:
-            photo = c.photo_url or ''
-    elif c.photo_url:
-        photo = c.photo_url
+            photo = ''
 
     etab_nom = c.etablissement.nom if c.etablissement else 'Établissement'
     etab_commune = c.etablissement.commune if c.etablissement else 'Abidjan'
@@ -167,6 +169,29 @@ def authentifier_candidat_db(identifiant, mot_de_passe):
     return _format_candidat(c)
 
 
+def _encoder_photo_base64(photo_fichier):
+    """Compresse et encode la photo en Data URI JPEG pour stockage permanent en base."""
+    try:
+        from PIL import Image, ImageOps
+        img = Image.open(photo_fichier)
+        img = ImageOps.exif_transpose(img)
+        if img.mode in ('RGBA', 'P', 'LA'):
+            img = img.convert('RGB')
+        elif img.mode != 'RGB':
+            img = img.convert('RGB')
+        img.thumbnail((600, 600))
+        buf = BytesIO()
+        img.save(buf, format='JPEG', quality=82, optimize=True)
+        b64 = base64.b64encode(buf.getvalue()).decode('ascii')
+        return f"data:image/jpeg;base64,{b64}"
+    except Exception:
+        photo_fichier.seek(0)
+        raw = photo_fichier.read(2 * 1024 * 1024)
+        mime = getattr(photo_fichier, 'content_type', None) or 'image/jpeg'
+        b64 = base64.b64encode(raw).decode('ascii')
+        return f"data:{mime};base64,{b64}"
+
+
 def mettre_a_jour_profil_db(candidat_id, nom_artistique=None, prenom=None, nom=None, style=None, age=None, bio=None, photo_fichier=None):
     """Met à jour le profil et/ou la photo du candidat en base."""
     c = Candidat.objects.filter(id=candidat_id).first()
@@ -188,26 +213,60 @@ def mettre_a_jour_profil_db(candidat_id, nom_artistique=None, prenom=None, nom=N
     if bio is not None:
         c.bio = bio.strip()
     if photo_fichier:
-        c.photo_fichier = photo_fichier
+        c.photo_url = _encoder_photo_base64(photo_fichier)
+        c.photo_fichier = None
     c.save()
     return get_candidat_db(c.id)
 
 
-def mettre_a_jour_medias_db(candidat_id, video_titre=None, video_url=None, audio_titre=None, audio_url=None):
-    """Met à jour les titres et URLs audio/vidéo du candidat."""
+MAX_MEDIA_BYTES = 15 * 1024 * 1024  # 15 Mo
+
+
+def mettre_a_jour_medias_db(
+    candidat_id, video_titre=None, video_url=None, video_fichier=None,
+    audio_titre=None, audio_url=None, audio_fichier=None
+):
+    """Met à jour les médias vidéo/audio (fichier en base ou URL externe) du candidat."""
     c = Candidat.objects.filter(id=candidat_id).first()
     if not c:
-        return None
-    if video_titre is not None:
+        return None, "Candidat introuvable."
+
+    if video_titre is not None and video_titre.strip():
         c.video_titre = video_titre.strip()
-    if video_url is not None and video_url.strip():
+    if video_fichier:
+        if video_fichier.size > MAX_MEDIA_BYTES:
+            return get_candidat_db(c.id), "La vidéo dépasse la limite de 15 Mo. Compressez-la ou collez un lien vidéo."
+        MediaStocke.objects.filter(candidat=c, type_media='video').delete()
+        media = MediaStocke.objects.create(
+            candidat=c,
+            type_media='video',
+            nom_fichier=getattr(video_fichier, 'name', 'video.mp4')[:250],
+            content_type=getattr(video_fichier, 'content_type', None) or 'video/mp4',
+            donnees=video_fichier.read(),
+        )
+        c.video_url = f"/media-db/{media.id}/"
+    elif video_url is not None and video_url.strip():
         c.video_url = video_url.strip()
-    if audio_titre is not None:
+
+    if audio_titre is not None and audio_titre.strip():
         c.audio_titre = audio_titre.strip()
-    if audio_url is not None and audio_url.strip():
+    if audio_fichier:
+        if audio_fichier.size > MAX_MEDIA_BYTES:
+            return get_candidat_db(c.id), "Le fichier audio dépasse la limite de 15 Mo."
+        MediaStocke.objects.filter(candidat=c, type_media='audio').delete()
+        media = MediaStocke.objects.create(
+            candidat=c,
+            type_media='audio',
+            nom_fichier=getattr(audio_fichier, 'name', 'audio.mp3')[:250],
+            content_type=getattr(audio_fichier, 'content_type', None) or 'audio/mpeg',
+            donnees=audio_fichier.read(),
+        )
+        c.audio_url = f"/media-db/{media.id}/"
+    elif audio_url is not None and audio_url.strip():
         c.audio_url = audio_url.strip()
+
     c.save()
-    return get_candidat_db(c.id)
+    return get_candidat_db(c.id), None
 
 
 def get_all_duels_db():

@@ -17,6 +17,7 @@ urlpatterns = [
     path('espace-candidat/medias/', views.candidat_medias, name='candidat_medias'),
     path('espace-candidat/duels/', views.candidat_duels_view, name='candidat_duels'),
     path('espace-candidat/notifications/', views.candidat_notifications, name='candidat_notifications'),
+    path('media-db/<int:media_id>/', views.servir_media_db, name='servir_media_db'),
 
     # Admin panel & Authentification
     path('admin-panel/connexion/', views.admin_login, name='admin_login'),

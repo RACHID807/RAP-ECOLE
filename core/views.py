@@ -7,7 +7,8 @@ sont lues et persistées en base de données Django via db_service.
 from functools import wraps
 from django.shortcuts import render, redirect
 from django.urls import reverse
-from django.http import Http404
+from django.http import Http404, HttpResponse
+from .models import MediaStocke
 from .data import VOTES_PACKAGES, ANNONCES, PHASES, WAVE_PAY_URL
 from .db_service import (
     get_all_candidats_db, get_candidat_db, inscrire_candidat_db,
@@ -234,22 +235,61 @@ def candidat_medias(request):
         return redirect('connexion')
 
     succes = False
+    erreur_medias = None
     if request.method == 'POST':
-        candidat = mettre_a_jour_medias_db(
+        candidat, erreur_medias = mettre_a_jour_medias_db(
             candidat_id=candidat['id'],
             video_titre=request.POST.get('video_titre'),
             video_url=request.POST.get('video_url'),
+            video_fichier=request.FILES.get('video_fichier'),
             audio_titre=request.POST.get('audio_titre'),
             audio_url=request.POST.get('audio_url'),
+            audio_fichier=request.FILES.get('audio_fichier'),
         )
-        succes = True
+        if not erreur_medias:
+            succes = True
 
     contexte = {
         'candidat': candidat,
         'succes_medias': succes,
+        'erreur_medias': erreur_medias,
         'active_page': 'medias',
     }
     return render(request, 'espace_candidat/medias.html', contexte)
+
+
+def servir_media_db(request, media_id):
+    """Sert les fichiers vidéo et audio stockés en base avec support Range (mobile/Safari)."""
+    media = MediaStocke.objects.filter(id=media_id).first()
+    if not media:
+        raise Http404("Média introuvable.")
+
+    data = bytes(media.donnees)
+    taille = len(data)
+    range_header = request.META.get('HTTP_RANGE', '').strip()
+
+    if range_header.startswith('bytes='):
+        try:
+            range_spec = range_header.replace('bytes=', '').split(',')[0]
+            debut_str, fin_str = range_spec.split('-')
+            debut = int(debut_str) if debut_str else 0
+            fin = int(fin_str) if fin_str else taille - 1
+            fin = min(fin, taille - 1)
+            if debut > fin or debut >= taille:
+                return HttpResponse(status=416)
+            morceau = data[debut:fin + 1]
+            resp = HttpResponse(morceau, status=206, content_type=media.content_type)
+            resp['Content-Range'] = f'bytes {debut}-{fin}/{taille}'
+            resp['Content-Length'] = str(len(morceau))
+            resp['Accept-Ranges'] = 'bytes'
+            return resp
+        except (ValueError, IndexError):
+            pass
+
+    resp = HttpResponse(data, content_type=media.content_type)
+    resp['Content-Length'] = str(taille)
+    resp['Accept-Ranges'] = 'bytes'
+    return resp
 
 
 def candidat_duels_view(request):

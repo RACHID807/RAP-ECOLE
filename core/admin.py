@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import Categorie, Etablissement, Candidat, Vote, Duel, Transaction, Annonce
+from .models import Categorie, Etablissement, Candidat, Vote, Duel, Transaction, Annonce, MediaStocke
 
 
 @admin.register(Categorie)
@@ -44,3 +44,9 @@ class TransactionAdmin(admin.ModelAdmin):
 @admin.register(Annonce)
 class AnnonceAdmin(admin.ModelAdmin):
     list_display = ('id', 'titre', 'type_annonce', 'date')
+
+
+@admin.register(MediaStocke)
+class MediaStockeAdmin(admin.ModelAdmin):
+    list_display = ('id', 'candidat', 'type_media', 'nom_fichier', 'content_type', 'date_ajout')
+    list_filter = ('type_media',)
