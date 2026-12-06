@@ -2,10 +2,9 @@
 
 {% block admin_content %}
 <!--
-  Gestion des confrontations / duels par les administrateurs.
-  Palette ardoise douce reposante pour les yeux.
+  Gestion et programmation réelle des confrontations / duels par les administrateurs.
 -->
-<div class="space-y-6">
+<div class="space-y-6" x-data="{ modalDuel: false }">
 
   <div class="carte-admin p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
     <div>
@@ -15,12 +14,27 @@
       </p>
     </div>
     <button
-      onclick="alert('Programmation d\'un nouveau duel dans l\'interface d\'administration.');"
+      type="button"
+      @click="modalDuel = true"
       class="py-2 px-4 rounded-xl font-semibold text-xs text-slate-900 bg-emerald-400 hover:bg-emerald-300 transition-colors shadow-sm self-start sm:self-auto flex items-center gap-1.5"
     >
       <span>+ Nouveau duel</span>
     </button>
   </div>
+
+  {% if succes_duel %}
+  <div class="p-4 rounded-xl bg-emerald-950/70 border border-emerald-700 text-emerald-200 text-xs flex items-center gap-2">
+    <span>✓</span>
+    <span>{{ succes_duel }}</span>
+  </div>
+  {% endif %}
+
+  {% if erreur_duel %}
+  <div class="p-4 rounded-xl bg-rose-950/70 border border-rose-700 text-rose-200 text-xs flex items-center gap-2">
+    <span>⚠️</span>
+    <span>{{ erreur_duel }}</span>
+  </div>
+  {% endif %}
 
   <div class="carte-admin overflow-hidden">
     <div class="overflow-x-auto">
@@ -30,7 +44,7 @@
             <th class="px-6 py-3 font-semibold">Duel</th>
             <th class="px-6 py-3 font-semibold">Phase</th>
             <th class="px-6 py-3 font-semibold text-center">Score</th>
-            <th class="px-6 py-3 font-semibold hidden md:table-cell">Dates</th>
+            <th class="px-6 py-3 font-semibold hidden md:table-cell">Durée</th>
             <th class="px-6 py-3 font-semibold text-center">Statut</th>
             <th class="px-6 py-3 font-semibold text-right">Actions</th>
           </tr>
@@ -49,17 +63,43 @@
               {{ d.votes1 }} / {{ d.votes2 }}
             </td>
             <td class="px-6 py-3.5 hidden md:table-cell text-slate-400 text-xs">
-              {{ d.date_debut }} → {{ d.date_fin }}
+              {{ d.temps_restant }}
             </td>
             <td class="px-6 py-3.5 text-center">
-              <span class="px-2 py-0.5 rounded-md text-[10px] font-semibold {% if d.statut == 'en_cours' %}bg-rose-950/60 text-rose-300 border border-rose-800/60{% else %}bg-slate-800 text-slate-400 border border-slate-700{% endif %}">
-                {% if d.statut == 'en_cours' %}En cours{% else %}Terminé{% endif %}
+              <span class="px-2 py-0.5 rounded-md text-[10px] font-semibold {% if d.statut == 'en_cours' %}bg-rose-950/60 text-rose-300 border border-rose-800/60{% elif d.statut == 'programme' %}bg-amber-950/60 text-amber-300 border border-amber-800/60{% else %}bg-slate-800 text-slate-400 border border-slate-700{% endif %}">
+                {% if d.statut == 'en_cours' %}En cours{% elif d.statut == 'programme' %}Programmé{% else %}Terminé{% endif %}
               </span>
             </td>
             <td class="px-6 py-3.5 text-right">
-              <a href="{% url 'duel_detail' d.id %}" class="text-emerald-400 hover:text-emerald-300 text-xs font-semibold">
-                Voir →
-              </a>
+              <div class="flex items-center justify-end gap-2">
+                <a href="{% url 'duel_detail' d.id %}" class="px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-emerald-400 text-[11px] font-semibold border border-slate-700">
+                  Voir
+                </a>
+                <form method="POST" action="{% url 'admin_duels' %}" class="inline">
+                  {% csrf_token %}
+                  <input type="hidden" name="action" value="statut"/>
+                  <input type="hidden" name="duel_id" value="{{ d.id }}"/>
+                  {% if d.statut == 'en_cours' %}
+                  <input type="hidden" name="statut" value="termine"/>
+                  <button type="submit" class="px-2.5 py-1 rounded-md bg-amber-950/70 hover:bg-amber-900/70 text-amber-300 text-[11px] font-semibold border border-amber-800/60">
+                    Clôturer
+                  </button>
+                  {% else %}
+                  <input type="hidden" name="statut" value="en_cours"/>
+                  <button type="submit" class="px-2.5 py-1 rounded-md bg-emerald-950/70 hover:bg-emerald-900/70 text-emerald-300 text-[11px] font-semibold border border-emerald-800/60">
+                    Activer
+                  </button>
+                  {% endif %}
+                </form>
+                <form method="POST" action="{% url 'admin_duels' %}" onsubmit="return confirm('Supprimer ce duel ?');" class="inline">
+                  {% csrf_token %}
+                  <input type="hidden" name="action" value="supprimer"/>
+                  <input type="hidden" name="duel_id" value="{{ d.id }}"/>
+                  <button type="submit" class="px-2.5 py-1 rounded-md bg-rose-950/70 hover:bg-rose-900/70 text-rose-300 text-[11px] font-semibold border border-rose-800/60">
+                    Supprimer
+                  </button>
+                </form>
+              </div>
             </td>
           </tr>
           {% empty %}
@@ -71,7 +111,7 @@
                 </div>
                 <p class="font-bold text-slate-200">Aucun duel programmé</p>
                 <p class="text-slate-400">
-                  Dès que les paires de rappeurs seront tirées au sort, leurs confrontations apparaîtront ici.
+                  Cliquez sur « + Nouveau duel » pour opposer deux candidats inscrits.
                 </p>
               </div>
             </td>
@@ -79,6 +119,89 @@
           {% endfor %}
         </tbody>
       </table>
+    </div>
+  </div>
+
+  <!-- Modal de création d'un nouveau duel -->
+  <div
+    x-show="modalDuel"
+    x-transition
+    class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm"
+    style="display: none;"
+  >
+    <div
+      @click.away="modalDuel = false"
+      class="bg-slate-800 border border-slate-700 rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4"
+    >
+      <div class="flex items-center justify-between border-b border-slate-700/60 pb-3">
+        <h3 class="font-bold text-slate-100 text-sm">Programmer un nouveau duel</h3>
+        <button type="button" @click="modalDuel = false" class="text-slate-400 hover:text-slate-200 text-lg">✕</button>
+      </div>
+
+      {% if candidats|length < 2 %}
+      <div class="p-4 rounded-xl bg-amber-950/60 border border-amber-800 text-amber-200 text-xs">
+        ⚠️ Il faut au moins <strong>2 candidats inscrits</strong> pour programmer un duel. Ajoutez des candidats d'abord dans « Gestion des candidats ».
+      </div>
+      {% else %}
+      <form method="POST" action="{% url 'admin_duels' %}" class="space-y-3 text-xs">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="creer"/>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-slate-300 font-medium mb-1">Candidat 1 (Orange)</label>
+            <select name="candidat1_id" required class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-slate-100 focus:outline-none focus:ring-1 focus:ring-emerald-400">
+              {% for c in candidats %}
+              <option value="{{ c.id }}">{{ c.nom_artistique }} ({{ c.etablissement_nom }})</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div>
+            <label class="block text-slate-300 font-medium mb-1">Candidat 2 (Violet)</label>
+            <select name="candidat2_id" required class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-slate-100 focus:outline-none focus:ring-1 focus:ring-emerald-400">
+              {% for c in candidats %}
+              <option value="{{ c.id }}" {% if forloop.counter == 2 %}selected{% endif %}>{{ c.nom_artistique }} ({{ c.etablissement_nom }})</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-slate-300 font-medium mb-1">Titre du duel (optionnel)</label>
+          <input type="text" name="titre" placeholder="Ex: Choc des Lycées d'Abidjan" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-slate-100 focus:outline-none focus:ring-1 focus:ring-emerald-400"/>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-slate-300 font-medium mb-1">Phase</label>
+            <select name="phase" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-slate-100 focus:outline-none focus:ring-1 focus:ring-emerald-400">
+              <option value="Sélections">Sélections</option>
+              <option value="Quarts de Finale" selected>Quarts de Finale</option>
+              <option value="Demi-Finales">Demi-Finales</option>
+              <option value="Grande Finale">Grande Finale</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-slate-300 font-medium mb-1">Durée / Temps restant</label>
+            <input type="text" name="temps_restant" value="02j 14h" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-slate-100 focus:outline-none focus:ring-1 focus:ring-emerald-400"/>
+          </div>
+          <div>
+            <label class="block text-slate-300 font-medium mb-1">Statut</label>
+            <select name="statut" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-slate-100 focus:outline-none focus:ring-1 focus:ring-emerald-400">
+              <option value="en_cours" selected>En cours (Live)</option>
+              <option value="programme">Programmé</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="pt-3 border-t border-slate-700/60 flex items-center justify-end gap-2">
+          <button type="button" @click="modalDuel = false" class="px-4 py-2 rounded-lg bg-slate-700 text-slate-300">Annuler</button>
+          <button type="submit" class="px-4 py-2 rounded-lg font-semibold text-slate-900 bg-emerald-400 hover:bg-emerald-300">
+            Créer le duel
+          </button>
+        </div>
+      </form>
+      {% endif %}
     </div>
   </div>
 

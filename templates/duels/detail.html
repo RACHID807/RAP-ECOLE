@@ -115,16 +115,12 @@
             <div class="text-xs text-gray-400 font-semibold" x-text="pct1 + '% des suffrages'">{{ duel.pct1 }}% des suffrages</div>
           </div>
 
-          <button
-            type="button"
-            @click="voterPour(1, '{{ duel.candidat1.nom_artistique }}')"
-            :disabled="aVote"
-            class="btn-clash-orange w-full text-xs py-3 disabled:opacity-50 disabled:cursor-not-allowed"
+          <a
+            href="{% url 'vote' duel.candidat1.id %}"
+            class="btn-clash-orange w-full text-xs py-3 text-center"
           >
-            <span x-text="aVote ? 'Vote Validé' : 'Voter pour {{ duel.candidat1.nom_artistique }}'">
-              Voter pour {{ duel.candidat1.nom_artistique }}
-            </span>
-          </button>
+            Voter pour {{ duel.candidat1.nom_artistique }}
+          </a>
         </div>
 
         <!-- Colonne Rappeur 2 (Violet) -->
@@ -177,16 +173,12 @@
             <div class="text-xs text-gray-400 font-semibold" x-text="pct2 + '% des suffrages'">{{ duel.pct2 }}% des suffrages</div>
           </div>
 
-          <button
-            type="button"
-            @click="voterPour(2, '{{ duel.candidat2.nom_artistique }}')"
-            :disabled="aVote"
-            class="btn-clash-violet w-full text-xs py-3 disabled:opacity-50 disabled:cursor-not-allowed"
+          <a
+            href="{% url 'vote' duel.candidat2.id %}"
+            class="btn-clash-violet w-full text-xs py-3 text-center"
           >
-            <span x-text="aVote ? 'Vote Validé' : 'Voter pour {{ duel.candidat2.nom_artistique }}'">
-              Voter pour {{ duel.candidat2.nom_artistique }}
-            </span>
-          </button>
+            Voter pour {{ duel.candidat2.nom_artistique }}
+          </a>
         </div>
 
       </div>

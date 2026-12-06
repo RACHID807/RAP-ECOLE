@@ -2,25 +2,39 @@
 
 {% block admin_content %}
 <!--
-  Gestion des annonces et communiqués officiels par les organisateurs.
-  Palette ardoise douce reposante pour les yeux.
+  Gestion et publication réelle des annonces et communiqués officiels.
 -->
-<div class="space-y-6">
+<div class="space-y-6" x-data="{ modalAnnonce: false }">
 
   <div class="carte-admin p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
     <div>
       <h1 class="text-xl font-bold text-slate-100">Communiqués officiels & Annonces</h1>
       <p class="text-xs text-slate-400 mt-1">
-        Diffusions prioritaires transmises aux candidats et aux établissements.
+        Diffusions prioritaires transmises aux candidats et affichées dans leur espace.
       </p>
     </div>
     <button
-      onclick="alert('Publication d\'un communiqué dans l\'arène.');"
+      type="button"
+      @click="modalAnnonce = true"
       class="py-2 px-4 rounded-xl font-semibold text-xs text-slate-900 bg-emerald-400 hover:bg-emerald-300 transition-colors shadow-sm self-start sm:self-auto flex items-center gap-1.5"
     >
       <span>+ Nouvelle annonce</span>
     </button>
   </div>
+
+  {% if succes_annonce %}
+  <div class="p-4 rounded-xl bg-emerald-950/70 border border-emerald-700 text-emerald-200 text-xs flex items-center gap-2">
+    <span>✓</span>
+    <span>{{ succes_annonce }}</span>
+  </div>
+  {% endif %}
+
+  {% if erreur_annonce %}
+  <div class="p-4 rounded-xl bg-rose-950/70 border border-rose-700 text-rose-200 text-xs flex items-center gap-2">
+    <span>⚠️</span>
+    <span>{{ erreur_annonce }}</span>
+  </div>
+  {% endif %}
 
   <div class="space-y-3">
     {% for a in annonces %}
@@ -31,11 +45,21 @@
       <div class="flex-1">
         <div class="font-bold text-slate-100 text-sm mb-1">{{ a.titre }}</div>
         <div class="text-slate-400 leading-relaxed mb-3">{{ a.contenu }}</div>
-        <div class="flex items-center gap-3 text-[11px] text-slate-400">
-          <span>📅 {{ a.date }}</span>
-          <span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-950/70 text-emerald-300 border border-emerald-800/60">
-            Publié
-          </span>
+        <div class="flex items-center justify-between gap-3 text-[11px] text-slate-400">
+          <div class="flex items-center gap-3">
+            <span>📅 {{ a.date }}</span>
+            <span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-950/70 text-emerald-300 border border-emerald-800/60">
+              Publié
+            </span>
+          </div>
+          <form method="POST" action="{% url 'admin_annonces' %}" onsubmit="return confirm('Supprimer cette annonce ?');">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="supprimer"/>
+            <input type="hidden" name="annonce_id" value="{{ a.id }}"/>
+            <button type="submit" class="px-2.5 py-1 rounded-md bg-rose-950/70 hover:bg-rose-900/70 text-rose-300 text-[11px] font-semibold border border-rose-800/60">
+              Supprimer
+            </button>
+          </form>
         </div>
       </div>
     </div>
@@ -47,11 +71,63 @@
         </div>
         <p class="font-bold text-slate-200">Aucun communiqué officiel en ligne</p>
         <p class="text-slate-400">
-          Les avis importants, convocations d'écoles ou annonces de clash s'afficheront ici.
+          Cliquez sur « + Nouvelle annonce » pour publier une information officielle.
         </p>
       </div>
     </div>
     {% endfor %}
+  </div>
+
+  <!-- Modal d'ajout d'annonce -->
+  <div
+    x-show="modalAnnonce"
+    x-transition
+    class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm"
+    style="display: none;"
+  >
+    <div
+      @click.away="modalAnnonce = false"
+      class="bg-slate-800 border border-slate-700 rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4"
+    >
+      <div class="flex items-center justify-between border-b border-slate-700/60 pb-3">
+        <h3 class="font-bold text-slate-100 text-sm">Publier une nouvelle annonce</h3>
+        <button type="button" @click="modalAnnonce = false" class="text-slate-400 hover:text-slate-200 text-lg">✕</button>
+      </div>
+
+      <form method="POST" action="{% url 'admin_annonces' %}" class="space-y-3 text-xs">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="creer"/>
+
+        <div>
+          <label class="block text-slate-300 font-medium mb-1">Titre de l'annonce</label>
+          <input
+            type="text"
+            name="titre"
+            required
+            placeholder="Ex: Ouverture des Quarts de Finale ce vendredi !"
+            class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-slate-100 focus:outline-none focus:ring-1 focus:ring-emerald-400"
+          />
+        </div>
+
+        <div>
+          <label class="block text-slate-300 font-medium mb-1">Contenu du communiqué</label>
+          <textarea
+            name="contenu"
+            rows="4"
+            required
+            placeholder="Rédigez les détails pour les candidats et établissements..."
+            class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-slate-100 focus:outline-none focus:ring-1 focus:ring-emerald-400"
+          ></textarea>
+        </div>
+
+        <div class="pt-3 border-t border-slate-700/60 flex items-center justify-end gap-2">
+          <button type="button" @click="modalAnnonce = false" class="px-4 py-2 rounded-lg bg-slate-700 text-slate-300">Annuler</button>
+          <button type="submit" class="px-4 py-2 rounded-lg font-semibold text-slate-900 bg-emerald-400 hover:bg-emerald-300">
+            Publier l'annonce
+          </button>
+        </div>
+      </form>
+    </div>
   </div>
 
 </div>

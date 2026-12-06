@@ -9,7 +9,7 @@ from io import BytesIO
 from django.utils import timezone
 from django.contrib.auth.hashers import make_password, check_password
 from django.db.models import Sum
-from .models import Categorie, Etablissement, Candidat, Vote, Duel, Transaction, Annonce, MediaStocke
+from .models import Categorie, Etablissement, Candidat, Vote, Duel, Transaction, Annonce, MediaStocke, ConfigurationSite
 from .data import CATEGORIES as DATA_CATEGORIES, ETABLISSEMENTS as DATA_ETABLISSEMENTS, PHASES
 
 
@@ -372,10 +372,16 @@ def valider_vote_db(vote_id):
     vote.date_validation = timezone.now()
     vote.save()
 
-    # Crédit des voix au candidat
+    # Crédit des voix au candidat et à ses duels en cours
     if vote.candidat:
         vote.candidat.votes += vote.voix
         vote.candidat.save()
+        for d in Duel.objects.filter(statut='en_cours', candidat1=vote.candidat):
+            d.votes1 += vote.voix
+            d.save()
+        for d in Duel.objects.filter(statut='en_cours', candidat2=vote.candidat):
+            d.votes2 += vote.voix
+            d.save()
 
     # Enregistrement de la transaction
     ref = f"WAVE-{vote.id:04d}-{vote.votant_telephone[-4:] if len(vote.votant_telephone) >= 4 else '0000'}"
@@ -447,3 +453,97 @@ def get_etablissements_db():
         {'id': e.id, 'nom': e.nom, 'commune': e.commune, 'ville': e.ville, 'categorie_id': e.categorie_id}
         for e in Etablissement.objects.all().order_by('id')
     ]
+
+
+# ---------------------------------------------------------------------------
+# GESTION ADMIN : CANDIDATS, DUELS, ANNONCES & CONFIGURATION
+# ---------------------------------------------------------------------------
+
+def supprimer_candidat_db(candidat_id):
+    Candidat.objects.filter(id=candidat_id).delete()
+
+
+def toggle_statut_candidat_db(candidat_id):
+    c = Candidat.objects.filter(id=candidat_id).first()
+    if c:
+        c.statut = 'en_attente' if c.statut == 'valide' else 'valide'
+        c.save()
+
+
+def creer_duel_db(candidat1_id, candidat2_id, phase='Quarts de Finale', titre='', temps_restant='02j 14h', statut='en_cours'):
+    c1 = Candidat.objects.filter(id=candidat1_id).first()
+    c2 = Candidat.objects.filter(id=candidat2_id).first()
+    if not c1 or not c2 or c1.id == c2.id:
+        return None, "Veuillez sélectionner deux candidats différents."
+    titre_final = (titre or '').strip() or f"{c1.nom_artistique} vs {c2.nom_artistique}"
+    duel = Duel.objects.create(
+        candidat1=c1,
+        candidat2=c2,
+        titre=titre_final,
+        phase=(phase or 'Quarts de Finale').strip(),
+        temps_restant=(temps_restant or '02j 14h').strip(),
+        statut=statut if statut in ('programme', 'en_cours', 'termine') else 'en_cours',
+    )
+    return get_duel_db(duel.id), None
+
+
+def changer_statut_duel_db(duel_id, nouveau_statut):
+    if nouveau_statut in ('programme', 'en_cours', 'termine'):
+        Duel.objects.filter(id=duel_id).update(statut=nouveau_statut)
+
+
+def supprimer_duel_db(duel_id):
+    Duel.objects.filter(id=duel_id).delete()
+
+
+def get_all_annonces_db():
+    return [
+        {
+            'id': a.id,
+            'titre': a.titre,
+            'contenu': a.contenu,
+            'type_annonce': a.type_annonce,
+            'date': a.date.strftime("%d/%m/%Y") if a.date else '',
+        }
+        for a in Annonce.objects.all().order_by('-id')
+    ]
+
+
+def creer_annonce_db(titre, contenu, type_annonce='info'):
+    if not (titre or '').strip() or not (contenu or '').strip():
+        return None, "Veuillez renseigner le titre et le contenu de l'annonce."
+    a = Annonce.objects.create(
+        titre=titre.strip(),
+        contenu=contenu.strip(),
+        type_annonce=(type_annonce or 'info').strip(),
+    )
+    return a, None
+
+
+def supprimer_annonce_db(annonce_id):
+    Annonce.objects.filter(id=annonce_id).delete()
+
+
+def get_config_site_db():
+    cfg = ConfigurationSite.objects.first()
+    if not cfg:
+        return {
+            'message_defilant': "information : bienvenue sur RAP CLASH SCHOOL , A Bientot pour les duels .",
+            'intitule_competition': "RAP CLASH SCHOOL 2026 — Édition Côte d'Ivoire",
+        }
+    return {
+        'message_defilant': cfg.message_defilant,
+        'intitule_competition': cfg.intitule_competition,
+    }
+
+
+def sauvegarder_config_site_db(message_defilant, intitule_competition=None):
+    cfg = ConfigurationSite.objects.first()
+    if not cfg:
+        cfg = ConfigurationSite()
+    if message_defilant is not None and message_defilant.strip():
+        cfg.message_defilant = message_defilant.strip()
+    if intitule_competition is not None and intitule_competition.strip():
+        cfg.intitule_competition = intitule_competition.strip()
+    cfg.save()
+    return get_config_site_db()

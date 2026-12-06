@@ -9,14 +9,17 @@ from django.shortcuts import render, redirect
 from django.urls import reverse
 from django.http import Http404, HttpResponse
 from .models import MediaStocke
-from .data import VOTES_PACKAGES, ANNONCES, PHASES, WAVE_PAY_URL
+from .data import VOTES_PACKAGES, PHASES, WAVE_PAY_URL
 from .db_service import (
     get_all_candidats_db, get_candidat_db, inscrire_candidat_db,
     authentifier_candidat_db, mettre_a_jour_profil_db, mettre_a_jour_medias_db,
-    get_all_duels_db, get_duel_db,
+    supprimer_candidat_db, toggle_statut_candidat_db,
+    get_all_duels_db, get_duel_db, creer_duel_db, changer_statut_duel_db, supprimer_duel_db,
     sauvegarder_vote_db, get_all_votes_db, get_vote_db, valider_vote_db,
     marquer_email_envoye_db, get_all_transactions_db, get_stats_db,
     get_categories_db, get_etablissements_db,
+    get_all_annonces_db, creer_annonce_db, supprimer_annonce_db,
+    get_config_site_db, sauvegarder_config_site_db,
 )
 from .brevo_service import envoyer_confirmation_vote_brevo
 
@@ -37,7 +40,7 @@ def home(request):
         'stats': stats,
         'phases': PHASES,
         'categories': get_categories_db(),
-        'annonces': ANNONCES,
+        'annonces': get_all_annonces_db(),
     }
     return render(request, 'home.html', contexte)
 
@@ -190,7 +193,7 @@ def espace_candidat(request):
 
     contexte = {
         'candidat': candidat,
-        'notifications': ANNONCES,
+        'notifications': get_all_annonces_db(),
         'stats': get_stats_db(),
         'duels': duels_candidat,
         'active_page': 'dashboard',
@@ -320,7 +323,7 @@ def candidat_notifications(request):
         return redirect('connexion')
 
     contexte = {
-        'annonces': ANNONCES,
+        'annonces': get_all_annonces_db(),
         'candidat': candidat,
         'active_page': 'notifications',
     }
@@ -383,7 +386,7 @@ def admin_dashboard(request):
         'duels': get_all_duels_db(),
         'phases': PHASES,
         'transactions': get_all_transactions_db(),
-        'annonces': ANNONCES,
+        'annonces': get_all_annonces_db(),
         'active_page': 'dashboard',
     }
     return render(request, 'admin_panel/dashboard.html', contexte)
@@ -391,23 +394,35 @@ def admin_dashboard(request):
 
 @admin_required
 def admin_candidats(request):
-    """Gestion des candidats (lecture et ajout réel en base de données)."""
+    """Gestion des candidats (lecture, ajout, validation/suspension, suppression)."""
     succes = None
     if request.method == 'POST':
-        nom_artistique = request.POST.get('nom_artistique', '').strip()
-        if nom_artistique:
-            inscrire_candidat_db(
-                prenom=request.POST.get('prenom', ''),
-                nom=request.POST.get('nom', ''),
-                nom_artistique=nom_artistique,
-                email=request.POST.get('email', ''),
-                telephone=request.POST.get('telephone', ''),
-                categorie_id=request.POST.get('categorie') or None,
-                etablissement_id=request.POST.get('etablissement') or None,
-                style=request.POST.get('style', 'Freestyle'),
-                statut='valide',
-            )
-            succes = f"Le candidat « {nom_artistique} » a bien été enregistré."
+        action = request.POST.get('action', 'ajouter')
+        if action == 'supprimer':
+            cid = request.POST.get('candidat_id')
+            if cid:
+                supprimer_candidat_db(cid)
+                succes = "Candidat supprimé du registre."
+        elif action == 'toggle_statut':
+            cid = request.POST.get('candidat_id')
+            if cid:
+                toggle_statut_candidat_db(cid)
+                succes = "Statut du candidat mis à jour."
+        else:
+            nom_artistique = request.POST.get('nom_artistique', '').strip()
+            if nom_artistique:
+                inscrire_candidat_db(
+                    prenom=request.POST.get('prenom', ''),
+                    nom=request.POST.get('nom', ''),
+                    nom_artistique=nom_artistique,
+                    email=request.POST.get('email', ''),
+                    telephone=request.POST.get('telephone', ''),
+                    categorie_id=request.POST.get('categorie') or None,
+                    etablissement_id=request.POST.get('etablissement') or None,
+                    style=request.POST.get('style', 'Freestyle'),
+                    statut='valide',
+                )
+                succes = f"Le candidat « {nom_artistique} » a bien été enregistré."
 
     contexte = {
         'candidats': get_all_candidats_db(),
@@ -461,11 +476,35 @@ def admin_valider_vote(request, vote_id):
 
 @admin_required
 def admin_duels(request):
-    """Gestion des duels."""
+    """Gestion et programmation réelle des duels."""
+    succes = None
+    erreur = None
+    if request.method == 'POST':
+        action = request.POST.get('action', 'creer')
+        if action == 'supprimer':
+            supprimer_duel_db(request.POST.get('duel_id'))
+            succes = "Duel supprimé."
+        elif action == 'statut':
+            changer_statut_duel_db(request.POST.get('duel_id'), request.POST.get('statut'))
+            succes = "Statut du duel mis à jour."
+        else:
+            duel, erreur = creer_duel_db(
+                candidat1_id=request.POST.get('candidat1_id'),
+                candidat2_id=request.POST.get('candidat2_id'),
+                phase=request.POST.get('phase', 'Quarts de Finale'),
+                titre=request.POST.get('titre', ''),
+                temps_restant=request.POST.get('temps_restant', '02j 14h'),
+                statut=request.POST.get('statut', 'en_cours'),
+            )
+            if duel:
+                succes = f"Le duel « {duel['titre']} » a été programmé avec succès."
+
     contexte = {
         'duels': get_all_duels_db(),
         'phases': PHASES,
         'candidats': get_all_candidats_db(),
+        'succes_duel': succes,
+        'erreur_duel': erreur,
         'active_page': 'duels',
     }
     return render(request, 'admin_panel/duels.html', contexte)
@@ -487,9 +526,27 @@ def admin_transactions(request):
 
 @admin_required
 def admin_annonces(request):
-    """Gestion des annonces."""
+    """Gestion et publication réelle des annonces."""
+    succes = None
+    erreur = None
+    if request.method == 'POST':
+        action = request.POST.get('action', 'creer')
+        if action == 'supprimer':
+            supprimer_annonce_db(request.POST.get('annonce_id'))
+            succes = "Annonce supprimée."
+        else:
+            annonce, erreur = creer_annonce_db(
+                titre=request.POST.get('titre', ''),
+                contenu=request.POST.get('contenu', ''),
+                type_annonce=request.POST.get('type_annonce', 'info'),
+            )
+            if annonce:
+                succes = f"L'annonce « {annonce.titre} » a été publiée."
+
     contexte = {
-        'annonces': ANNONCES,
+        'annonces': get_all_annonces_db(),
+        'succes_annonce': succes,
+        'erreur_annonce': erreur,
         'active_page': 'annonces',
     }
     return render(request, 'admin_panel/annonces.html', contexte)
@@ -497,10 +554,20 @@ def admin_annonces(request):
 
 @admin_required
 def admin_parametres(request):
-    """Paramètres généraux."""
+    """Paramètres généraux (bandeau défilant, intitulé de la compétition)."""
+    succes = None
+    if request.method == 'POST':
+        sauvegarder_config_site_db(
+            message_defilant=request.POST.get('message_defilant'),
+            intitule_competition=request.POST.get('intitule_competition'),
+        )
+        succes = "Paramètres enregistrés et appliqués en direct sur tout le site."
+
     contexte = {
         'phases': PHASES,
         'stats': get_stats_db(),
+        'config': get_config_site_db(),
+        'succes_params': succes,
         'active_page': 'parametres',
     }
     return render(request, 'admin_panel/parametres.html', contexte)

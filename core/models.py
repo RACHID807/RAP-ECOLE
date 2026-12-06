@@ -189,3 +189,23 @@ class MediaStocke(models.Model):
 
     def __str__(self):
         return f"{self.type_media} - {self.candidat.nom_artistique} ({self.nom_fichier})"
+
+
+class ConfigurationSite(models.Model):
+    """Paramètres modifiables par l'administrateur (bandeau défilant, infos)."""
+    message_defilant = models.CharField(
+        max_length=500,
+        default="information : bienvenue sur RAP CLASH SCHOOL , A Bientot pour les duels ."
+    )
+    intitule_competition = models.CharField(
+        max_length=200,
+        default="RAP CLASH SCHOOL 2026 — Édition Côte d'Ivoire"
+    )
+    date_maj = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Configuration du site"
+        verbose_name_plural = "Configurations du site"
+
+    def __str__(self):
+        return self.intitule_competition

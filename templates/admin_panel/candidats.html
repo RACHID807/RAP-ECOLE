@@ -75,6 +75,14 @@
                 >
                   Fiche publique
                 </a>
+                <form method="POST" action="{% url 'admin_candidats' %}" onsubmit="return confirm('Supprimer {{ c.nom_artistique }} ?');" class="inline">
+                  {% csrf_token %}
+                  <input type="hidden" name="action" value="supprimer"/>
+                  <input type="hidden" name="candidat_id" value="{{ c.id }}"/>
+                  <button type="submit" class="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-rose-950/70 hover:bg-rose-900/70 text-rose-300 border border-rose-800/60">
+                    Supprimer
+                  </button>
+                </form>
               </div>
             </td>
           </tr>
