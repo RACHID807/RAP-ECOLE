@@ -173,30 +173,34 @@ def _encoder_photo_base64(photo_fichier):
     """Compresse et encode la photo en Data URI JPEG pour stockage permanent en base."""
     try:
         from PIL import Image, ImageOps
+        photo_fichier.seek(0)
         img = Image.open(photo_fichier)
         img = ImageOps.exif_transpose(img)
-        if img.mode in ('RGBA', 'P', 'LA'):
-            img = img.convert('RGB')
-        elif img.mode != 'RGB':
+        if img.mode != 'RGB':
             img = img.convert('RGB')
         img.thumbnail((600, 600))
         buf = BytesIO()
         img.save(buf, format='JPEG', quality=82, optimize=True)
         b64 = base64.b64encode(buf.getvalue()).decode('ascii')
-        return f"data:image/jpeg;base64,{b64}"
-    except Exception:
+        return f"data:image/jpeg;base64,{b64}", None
+    except Exception as exc:
         photo_fichier.seek(0)
-        raw = photo_fichier.read(2 * 1024 * 1024)
+        raw = photo_fichier.read(3 * 1024 * 1024 + 1)
+        if len(raw) > 3 * 1024 * 1024:
+            return None, "Photo trop lourde (max 3 Mo) ou format non reconnu. Utilisez JPG ou PNG."
         mime = getattr(photo_fichier, 'content_type', None) or 'image/jpeg'
+        if not mime.startswith('image/') or 'heic' in mime.lower() or 'heif' in mime.lower():
+            return None, f"Format d'image non supporté ({exc}). Choisissez une photo JPG ou PNG."
         b64 = base64.b64encode(raw).decode('ascii')
-        return f"data:{mime};base64,{b64}"
+        return f"data:{mime};base64,{b64}", None
 
 
 def mettre_a_jour_profil_db(candidat_id, nom_artistique=None, prenom=None, nom=None, style=None, age=None, bio=None, photo_fichier=None):
     """Met à jour le profil et/ou la photo du candidat en base."""
     c = Candidat.objects.filter(id=candidat_id).first()
     if not c:
-        return None
+        return None, "Candidat introuvable."
+    erreur = None
     if nom_artistique is not None and nom_artistique.strip():
         c.nom_artistique = nom_artistique.strip()
     if prenom is not None:
@@ -213,10 +217,12 @@ def mettre_a_jour_profil_db(candidat_id, nom_artistique=None, prenom=None, nom=N
     if bio is not None:
         c.bio = bio.strip()
     if photo_fichier:
-        c.photo_url = _encoder_photo_base64(photo_fichier)
-        c.photo_fichier = None
+        data_uri, erreur = _encoder_photo_base64(photo_fichier)
+        if data_uri:
+            c.photo_url = data_uri
+            c.photo_fichier = None
     c.save()
-    return get_candidat_db(c.id)
+    return get_candidat_db(c.id), erreur
 
 
 MAX_MEDIA_BYTES = 15 * 1024 * 1024  # 15 Mo

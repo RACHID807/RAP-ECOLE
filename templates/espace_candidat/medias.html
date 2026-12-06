@@ -3,18 +3,49 @@
 {% block candidat_content %}
 <!--
   Page de gestion des médias : Téléversement réel de vidéo et d'extrait audio
-  par chaque candidat (ou lien direct), sauvegardés en base de données.
+  avec aperçu immédiat, vérification de taille (15 Mo) et état de chargement.
 -->
 <div class="space-y-6" x-data="{
+  videoApercu: '{{ candidat.video_url|escapejs }}',
+  audioApercu: '{{ candidat.audio_url|escapejs }}',
+  nouveauFichierVideo: '',
   nouveauFichierAudio: '',
-  nouveauFichierVideo: ''
+  envoiVideo: false,
+  envoiAudio: false,
+  erreurLocale: '',
+  choisirVideo(e) {
+    this.erreurLocale = '';
+    const f = e.target.files[0];
+    if (!f) { this.nouveauFichierVideo = ''; return; }
+    if (f.size > 15 * 1024 * 1024) {
+      this.erreurLocale = 'La vidéo sélectionnée dépasse 15 Mo (' + (f.size / (1024*1024)).toFixed(1) + ' Mo). Compressez-la ou collez un lien vidéo.';
+      e.target.value = '';
+      this.nouveauFichierVideo = '';
+      return;
+    }
+    this.nouveauFichierVideo = f.name + ' (' + (f.size / (1024*1024)).toFixed(1) + ' Mo)';
+    this.videoApercu = URL.createObjectURL(f);
+  },
+  choisirAudio(e) {
+    this.erreurLocale = '';
+    const f = e.target.files[0];
+    if (!f) { this.nouveauFichierAudio = ''; return; }
+    if (f.size > 15 * 1024 * 1024) {
+      this.erreurLocale = 'Le fichier audio dépasse 15 Mo (' + (f.size / (1024*1024)).toFixed(1) + ' Mo).';
+      e.target.value = '';
+      this.nouveauFichierAudio = '';
+      return;
+    }
+    this.nouveauFichierAudio = f.name + ' (' + (f.size / (1024*1024)).toFixed(1) + ' Mo)';
+    this.audioApercu = URL.createObjectURL(f);
+  }
 }">
 
   <div class="carte-rcs p-6 border-rcs-border flex flex-col sm:flex-row sm:items-center justify-between gap-4">
     <div>
       <h1 class="text-2xl font-clash font-bold text-white">GÉRER MA VIDÉO ET MON EXTRAIT AUDIO</h1>
       <p class="text-xs text-gray-400 mt-1">
-        Déposez votre vidéo de clash et votre morceau audio. Ils apparaîtront immédiatement sur votre fiche publique.
+        Sélectionnez votre vidéo ou audio puis cliquez sur le bouton d'enregistrement pour le publier sur votre profil.
       </p>
     </div>
     <span class="text-xs font-bold px-3 py-1 rounded bg-rcs-violet/20 text-rcs-violet border border-rcs-violet/40">
@@ -34,12 +65,16 @@
   </div>
   {% endif %}
 
+  <div x-show="erreurLocale" x-transition class="p-4 rounded-xl bg-rose-950/70 border border-rose-700 text-rose-200 text-xs font-bold" style="display: none;">
+    ⚠️ <span x-text="erreurLocale"></span>
+  </div>
+
   <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
 
     <!-- ===================================================================== -->
     <!-- 1. GESTION DE LA VIDÉO DE PRESTATION                                  -->
     <!-- ===================================================================== -->
-    <form method="POST" action="{% url 'candidat_medias' %}" enctype="multipart/form-data" class="carte-rcs p-6 border-rcs-border flex flex-col justify-between">
+    <form method="POST" action="{% url 'candidat_medias' %}" enctype="multipart/form-data" @submit="envoiVideo = true" class="carte-rcs p-6 border-rcs-border flex flex-col justify-between">
       {% csrf_token %}
       <div>
         <div class="flex items-center justify-between pb-3 border-b border-rcs-border mb-4">
@@ -55,16 +90,13 @@
 
         <p class="text-xs text-gray-300 font-semibold mb-2">Aperçu vidéo :</p>
 
-        <!-- Aperçu de la vidéo actuelle -->
+        <!-- Aperçu de la vidéo actuelle ou sélectionnée -->
         <div class="rounded-xl overflow-hidden border border-rcs-border mb-4 bg-black">
-          {% if candidat.video_url %}
-          <video controls playsinline preload="metadata" src="{{ candidat.video_url }}" {% if candidat.video_poster %}poster="{{ candidat.video_poster }}"{% endif %} class="w-full h-48 object-cover"></video>
-          {% else %}
-          <div class="w-full h-40 flex flex-col items-center justify-center text-slate-400 text-xs p-4 text-center">
+          <video x-show="videoApercu" controls playsinline preload="metadata" :src="videoApercu" class="w-full h-48 object-cover"></video>
+          <div x-show="!videoApercu" class="w-full h-40 flex flex-col items-center justify-center text-slate-400 text-xs p-4 text-center">
             <span class="text-2xl mb-1">🎬</span>
             <span>Aucune vidéo déposée pour le moment</span>
           </div>
-          {% endif %}
         </div>
 
         <!-- Formulaire de remplacement vidéo -->
@@ -86,16 +118,16 @@
               type="file"
               name="video_fichier"
               accept="video/*"
-              @change="nouveauFichierVideo = $event.target.files[0]?.name || ''"
-              class="w-full px-3 py-2 bg-[#121220] border border-rcs-border rounded-lg text-gray-400 text-xs file:mr-3 file:py-1 file:px-3 file:rounded-md file:border-0 file:bg-rcs-pink file:text-white file:text-xs file:font-bold"
+              @change="choisirVideo($event)"
+              class="w-full px-3 py-2 bg-[#121220] border border-rcs-border rounded-lg text-gray-400 text-xs file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:bg-rcs-pink file:text-white file:text-xs file:font-bold"
             />
-            <span x-show="nouveauFichierVideo" class="text-[11px] text-rcs-green block mt-1" x-text="'Fichier sélectionné : ' + nouveauFichierVideo"></span>
+            <span x-show="nouveauFichierVideo" class="text-[11px] text-rcs-green block mt-1 font-semibold" x-text="'✓ Prêt à envoyer : ' + nouveauFichierVideo"></span>
           </div>
 
           <div>
             <label class="block font-semibold text-gray-400 mb-1">Ou lien vidéo externe (optionnel)</label>
             <input
-              type="url"
+              type="text"
               name="video_url"
               placeholder="https://..."
               class="w-full px-3 py-2 bg-[#121220] border border-rcs-border rounded-lg text-white text-xs focus:outline-none focus:border-rcs-pink"
@@ -105,8 +137,8 @@
       </div>
 
       <div class="pt-4 mt-4 border-t border-rcs-border text-center">
-        <button type="submit" class="btn-clash-pink w-full text-xs py-2.5">
-          Enregistrer ma Vidéo
+        <button type="submit" :disabled="envoiVideo" class="btn-clash-pink w-full text-xs py-3 disabled:opacity-60">
+          <span x-text="envoiVideo ? '⏳ Envoi de la vidéo en cours, patientez...' : 'Enregistrer et publier ma Vidéo'">Enregistrer et publier ma Vidéo</span>
         </button>
       </div>
     </form>
@@ -114,7 +146,7 @@
     <!-- ===================================================================== -->
     <!-- 2. GESTION DE L'EXTRAIT AUDIO (MP3 / WAV / M4A)                       -->
     <!-- ===================================================================== -->
-    <form method="POST" action="{% url 'candidat_medias' %}" enctype="multipart/form-data" class="carte-rcs p-6 border-rcs-border flex flex-col justify-between">
+    <form method="POST" action="{% url 'candidat_medias' %}" enctype="multipart/form-data" @submit="envoiAudio = true" class="carte-rcs p-6 border-rcs-border flex flex-col justify-between">
       {% csrf_token %}
       <div>
         <div class="flex items-center justify-between pb-3 border-b border-rcs-border mb-4">
@@ -128,16 +160,13 @@
           {% endif %}
         </div>
 
-        <p class="text-xs text-gray-300 font-semibold mb-2">Morceau actuellement en écoute :</p>
+        <p class="text-xs text-gray-300 font-semibold mb-2">Aperçu audio :</p>
 
-        <!-- Lecteur Audio Actuel -->
+        <!-- Lecteur Audio Actuel ou sélectionné -->
         <div class="bg-[#0C0C16] p-4 rounded-xl border border-rcs-border mb-4">
-          <div class="text-xs font-bold text-white mb-2">« {{ candidat.audio_titre|default:"Aucun titre défini" }} »</div>
-          {% if candidat.audio_url %}
-          <audio controls preload="metadata" src="{{ candidat.audio_url }}" class="w-full h-10"></audio>
-          {% else %}
-          <p class="text-xs text-slate-400">Aucun fichier audio déposé pour le moment.</p>
-          {% endif %}
+          <div class="text-xs font-bold text-white mb-2">« {{ candidat.audio_titre|default:"Extrait audio" }} »</div>
+          <audio x-show="audioApercu" controls preload="metadata" :src="audioApercu" class="w-full h-10"></audio>
+          <p x-show="!audioApercu" class="text-xs text-slate-400">Aucun fichier audio déposé pour le moment.</p>
         </div>
 
         <!-- Formulaire de remplacement audio -->
@@ -159,16 +188,16 @@
               type="file"
               name="audio_fichier"
               accept="audio/*"
-              @change="nouveauFichierAudio = $event.target.files[0]?.name || ''"
-              class="w-full px-3 py-2 bg-[#121220] border border-rcs-border rounded-lg text-gray-400 text-xs file:mr-3 file:py-1 file:px-3 file:rounded-md file:border-0 file:bg-rcs-cyan file:text-black file:text-xs file:font-bold"
+              @change="choisirAudio($event)"
+              class="w-full px-3 py-2 bg-[#121220] border border-rcs-border rounded-lg text-gray-400 text-xs file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:bg-rcs-cyan file:text-black file:text-xs file:font-bold"
             />
-            <span x-show="nouveauFichierAudio" class="text-[11px] text-rcs-green block mt-1" x-text="'Fichier sélectionné : ' + nouveauFichierAudio"></span>
+            <span x-show="nouveauFichierAudio" class="text-[11px] text-rcs-green block mt-1 font-semibold" x-text="'✓ Prêt à envoyer : ' + nouveauFichierAudio"></span>
           </div>
 
           <div>
             <label class="block font-semibold text-gray-400 mb-1">Ou lien audio externe (optionnel)</label>
             <input
-              type="url"
+              type="text"
               name="audio_url"
               placeholder="https://..."
               class="w-full px-3 py-2 bg-[#121220] border border-rcs-border rounded-lg text-white text-xs focus:outline-none focus:border-rcs-cyan"
@@ -178,8 +207,8 @@
       </div>
 
       <div class="pt-4 mt-4 border-t border-rcs-border text-center">
-        <button type="submit" class="btn-clash-orange w-full text-xs py-2.5">
-          Enregistrer mon Audio
+        <button type="submit" :disabled="envoiAudio" class="btn-clash-orange w-full text-xs py-3 disabled:opacity-60">
+          <span x-text="envoiAudio ? '⏳ Envoi de l\'audio en cours, patientez...' : 'Enregistrer et publier mon Audio'">Enregistrer et publier mon Audio</span>
         </button>
       </div>
     </form>

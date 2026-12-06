@@ -205,8 +205,9 @@ def candidat_profil(request):
         return redirect('connexion')
 
     succes = False
+    erreur_profil = None
     if request.method == 'POST':
-        candidat = mettre_a_jour_profil_db(
+        candidat, erreur_profil = mettre_a_jour_profil_db(
             candidat_id=candidat['id'],
             nom_artistique=request.POST.get('nom_artistique'),
             prenom=request.POST.get('prenom'),
@@ -216,13 +217,15 @@ def candidat_profil(request):
             bio=request.POST.get('bio'),
             photo_fichier=request.FILES.get('photo_fichier'),
         )
-        succes = True
+        if not erreur_profil:
+            succes = True
 
     contexte = {
         'candidat': candidat,
         'etablissements': get_etablissements_db(),
         'categories': get_categories_db(),
         'succes_profil': succes,
+        'erreur_profil': erreur_profil,
         'active_page': 'profil',
     }
     return render(request, 'espace_candidat/profil.html', contexte)

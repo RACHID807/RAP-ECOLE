@@ -183,7 +183,7 @@
 
             <!-- Lecteur Audio HTML5 -->
             {% if candidat.audio_url %}
-            <audio x-ref="audioTag" src="{{ candidat.audio_url }}" preload="metadata" class="hidden"></audio>
+            <audio x-ref="audioTag" src="{{ candidat.audio_url }}" preload="metadata" controls class="w-full mt-2 mb-4"></audio>
 
             <!-- Bouton central Play / Pause Néon -->
             <button

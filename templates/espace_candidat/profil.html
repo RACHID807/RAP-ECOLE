@@ -2,15 +2,18 @@
 
 {% block candidat_content %}
 <!--
-  Page de modification du profil et de téléversement de la photo de profil,
-  qui sera immédiatement visible par tous les autres utilisateurs sur la plateforme.
+  Page de modification du profil et de téléversement de la photo de profil.
+  La photo est enregistrée automatiquement dès sa sélection, et visible partout.
 -->
 <div class="space-y-6" x-data="{
-  photoApercu: '{{ candidat.photo_url }}',
+  photoApercu: '{{ candidat.photo_url|escapejs }}',
+  envoiEnCours: false,
   changerPhoto(event) {
     const file = event.target.files[0];
     if (file) {
       this.photoApercu = URL.createObjectURL(file);
+      this.envoiEnCours = true;
+      this.$nextTick(() => { this.$refs.formProfil.submit(); });
     }
   }
 }">
@@ -33,7 +36,17 @@
   </div>
   {% endif %}
 
-  <form method="POST" action="{% url 'candidat_profil' %}" enctype="multipart/form-data" class="grid grid-cols-1 md:grid-cols-3 gap-6">
+  {% if erreur_profil %}
+  <div class="p-4 rounded-xl bg-rose-950/70 border border-rose-700 text-rose-200 text-xs font-bold">
+    ⚠️ {{ erreur_profil }}
+  </div>
+  {% endif %}
+
+  <div x-show="envoiEnCours" x-transition class="p-4 rounded-xl bg-rcs-orange/20 border border-rcs-orange text-rcs-orange text-xs font-bold" style="display: none;">
+    ⏳ Enregistrement de votre photo et de votre profil en cours, veuillez patienter...
+  </div>
+
+  <form x-ref="formProfil" @submit="envoiEnCours = true" method="POST" action="{% url 'candidat_profil' %}" enctype="multipart/form-data" class="grid grid-cols-1 md:grid-cols-3 gap-6">
     {% csrf_token %}
 
     <!-- Bloc Téléversement Photo de Profil (Visible par les autres) -->
@@ -57,17 +70,17 @@
         </div>
 
         <p class="text-[11px] text-gray-400 mb-4">
-          Format recommandé : carré (JPG, PNG). Résolution minimale 400x400 px.
+          Format recommandé : JPG ou PNG. La photo est enregistrée automatiquement dès que vous la choisissez.
         </p>
       </div>
 
       <!-- Sélecteur de fichier photo -->
-      <div class="w-full">
+      <div class="w-full space-y-2">
         <label class="btn-clash-orange w-full text-xs py-2.5 cursor-pointer block text-center">
-          <span>📷</span> Choisir une photo
+          <span>📷</span> <span x-text="envoiEnCours ? 'Envoi en cours...' : 'Choisir une photo'">Choisir une photo</span>
           <input type="file" name="photo_fichier" accept="image/*" @change="changerPhoto($event)" class="hidden" />
         </label>
-        <span class="text-[10px] text-gray-500 block mt-2">Visibilité : Publique pour toute la compétition</span>
+        <span class="text-[10px] text-gray-500 block">Visibilité : Publique pour toute la compétition</span>
       </div>
     </div>
 
@@ -150,8 +163,8 @@
         </div>
 
         <div class="pt-2 flex justify-end">
-          <button type="submit" class="btn-clash-orange text-xs py-2.5 px-6">
-            Enregistrer les modifications
+          <button type="submit" :disabled="envoiEnCours" class="btn-clash-orange text-xs py-2.5 px-6 disabled:opacity-60">
+            <span x-text="envoiEnCours ? '⏳ Enregistrement...' : 'Enregistrer les modifications'">Enregistrer les modifications</span>
           </button>
         </div>
       </div>
