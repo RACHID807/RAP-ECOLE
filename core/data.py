@@ -161,8 +161,23 @@ MESSAGE_DEFILANT = "information : bienvenue sur RAP CLASH SCHOOL , A Bientot pou
 # Lien officiel WhatsApp Côte d'Ivoire (Numéro officiel du comité : +225 07 57 33 30 78)
 WHATSAPP_URL = "https://wa.me/2250757333078?text=Bonjour%20RAP%20CLASH%20SCHOOL%20CI"
 
-# Formules de Vote officielles - Prix de base 500 FCFA avec Wave direct
+# Formules de Vote officielles : Vote gratuit 0 FCFA (60%, 3 votes = 1 voix) + Votes Wave (40%)
 VOTES_PACKAGES = [
+    {
+        'id': 'pass_gratuit',
+        'nom': 'Vote Gratuit Public',
+        'prix': 0,
+        'devise': 'FCFA',
+        'votes': 1,
+        'couleur': '#00E676',
+        'gratuit': True,
+        'badge': 'GRATUIT · 60%',
+        'avantages': [
+            '100 % gratuit (sans paiement Wave)',
+            '3 votes gratuits = 1 voix officielle',
+            'Les votes gratuits comptent pour 60 %',
+        ],
+    },
     {
         'id': 'pass_solo',
         'nom': 'Vote Solo Wave',
@@ -171,7 +186,8 @@ VOTES_PACKAGES = [
         'votes': 1,
         'couleur': '#00E5FF',
         'populaire': True,
-        'avantages': ['1 vote officiel comptabilisé', 'Paiement Wave direct à 500 FCFA', 'Confirmation certifiée par email Brevo'],
+        'badge': 'WAVE · 40%',
+        'avantages': ['1 voix officielle comptabilisée', 'Paiement Wave à partir de 500 F', 'Confirmation certifiée par email Brevo'],
     },
     {
         'id': 'pass_force',
@@ -180,7 +196,8 @@ VOTES_PACKAGES = [
         'devise': 'FCFA',
         'votes': 5,
         'couleur': '#FF6B00',
-        'avantages': ['5 votes crédités directement', 'Paiement Wave à 2 500 FCFA', 'Mise en avant du votant'],
+        'badge': 'WAVE · 40%',
+        'avantages': ['5 voix créditées directement', 'Paiement Wave de 2 500 FCFA', 'Compte dans les 40 % payants'],
     },
     {
         'id': 'pass_choc',
@@ -189,7 +206,8 @@ VOTES_PACKAGES = [
         'devise': 'FCFA',
         'votes': 10,
         'couleur': '#FFC107',
-        'avantages': ['10 votes d\'encouragement', 'Paiement Wave à 5 000 FCFA', 'Badge Super Supporter'],
+        'badge': 'WAVE · 40%',
+        'avantages': ['10 voix d\'encouragement', 'Paiement Wave de 5 000 FCFA', 'Badge Super Supporter'],
     },
 ]
 

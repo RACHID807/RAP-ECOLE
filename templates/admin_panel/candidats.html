@@ -41,7 +41,8 @@
             <th class="px-6 py-3 font-semibold">État civil</th>
             <th class="px-6 py-3 font-semibold">Établissement</th>
             <th class="px-6 py-3 font-semibold">Niveau</th>
-            <th class="px-6 py-3 font-semibold text-right">Voix</th>
+            <th class="px-6 py-3 font-semibold text-right">Voix (G / P)</th>
+            <th class="px-6 py-3 font-semibold text-right">Score (%)</th>
             <th class="px-6 py-3 font-semibold text-right">Actions</th>
           </tr>
         </thead>
@@ -66,6 +67,15 @@
             </td>
             <td class="px-6 py-4 text-right font-extrabold text-emerald-400 text-sm">
               {{ c.votes }}
+              <span class="block text-[10px] font-normal text-slate-400">G: {{ c.votes_gratuits_bruts }} ({{ c.reste_gratuit }}/3) · P: {{ c.votes_payants }}</span>
+              {% if c.votes_en_attente %}
+              <a href="{% url 'admin_votes' %}" class="inline-block mt-1 px-2 py-0.5 rounded bg-amber-950/80 text-amber-300 border border-amber-700/60 text-[10px] font-semibold">
+                ⏳ {{ c.votes_en_attente }} vote(s) à valider
+              </a>
+              {% endif %}
+            </td>
+            <td class="px-6 py-4 text-right font-bold text-cyan-300 text-sm">
+              {{ c.pourcentage_aff }}%
             </td>
             <td class="px-6 py-4 text-right">
               <div class="flex items-center justify-end gap-2">
@@ -88,7 +98,7 @@
           </tr>
           {% empty %}
           <tr>
-            <td colspan="6" class="px-6 py-12 text-center text-slate-400 text-xs">
+            <td colspan="7" class="px-6 py-12 text-center text-slate-400 text-xs">
               <div class="max-w-md mx-auto space-y-3">
                 <div class="w-12 h-12 rounded-2xl bg-slate-800 border border-slate-700 flex items-center justify-center mx-auto text-slate-400">
                   <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"/></svg>

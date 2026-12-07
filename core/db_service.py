@@ -40,10 +40,36 @@ def initialiser_base_si_vide():
             )
 
 
-def _format_candidat(c, rang=1):
-    """Transforme un objet ORM Candidat en dictionnaire compatible avec tous les templates."""
+def _calculer_totaux_ponderation():
+    """Calcule les totaux globaux de voix gratuites (60%) et payantes (40%) + votes en attente."""
+    tous = list(Candidat.objects.all())
+    total_g = 0
+    total_p = 0
+    for c in tous:
+        vg = c.votes_gratuits
+        vp = c.votes_payants if (c.votes_payants > 0 or c.votes_gratuits > 0) else c.votes
+        total_g += vg
+        total_p += vp
+
+    en_attente_map = {}
+    for v in Vote.objects.filter(statut='en_attente').values('candidat_id'):
+        cid = v['candidat_id']
+        if cid:
+            en_attente_map[cid] = en_attente_map.get(cid, 0) + 1
+    return total_g, total_p, en_attente_map
+
+
+def _format_candidat(c, rang=1, totaux=None, en_attente_map=None):
+    """Transforme un objet ORM Candidat en dictionnaire avec pourcentage 60% gratuit / 40% payant."""
     if not c:
         return None
+    if totaux is None:
+        total_g, total_p, default_map = _calculer_totaux_ponderation()
+        if en_attente_map is None:
+            en_attente_map = default_map
+    else:
+        total_g, total_p = totaux
+
     photo = ''
     if c.photo_url:
         photo = c.photo_url
@@ -52,6 +78,12 @@ def _format_candidat(c, rang=1):
             photo = c.photo_fichier.url
         except Exception:
             photo = ''
+
+    vg = c.votes_gratuits
+    vp = c.votes_payants if (c.votes_payants > 0 or c.votes_gratuits > 0) else c.votes
+    pct_g = round((vg / total_g) * 60.0, 1) if total_g > 0 else 0.0
+    pct_p = round((vp / total_p) * 40.0, 1) if total_p > 0 else 0.0
+    pourcentage = round(pct_g + pct_p, 1)
 
     etab_nom = c.etablissement.nom if c.etablissement else 'Établissement'
     etab_commune = c.etablissement.commune if c.etablissement else 'Abidjan'
@@ -70,6 +102,16 @@ def _format_candidat(c, rang=1):
         'style': c.style or 'Freestyle',
         'bio': c.bio,
         'votes': c.votes,
+        'votes_gratuits_bruts': c.votes_gratuits_bruts,
+        'votes_gratuits': vg,
+        'votes_payants': vp,
+        'reste_gratuit': c.votes_gratuits_bruts % 3,
+        'pct_gratuit': f"{pct_g:.1f}",
+        'pct_payant': f"{pct_p:.1f}",
+        'pourcentage': pourcentage,
+        'pourcentage_aff': f"{pourcentage:.1f}",
+        'pourcentage_css': f"{pourcentage:.1f}",
+        'votes_en_attente': (en_attente_map or {}).get(c.id, 0),
         'rang': rang or c.rang or 1,
         'statut': c.statut,
         'date_inscription': c.date_inscription.strftime("%d/%m/%Y à %H:%M") if c.date_inscription else '',
@@ -105,24 +147,29 @@ def _format_candidat(c, rang=1):
 
 
 def get_all_candidats_db(seulement_valides=False):
-    """Retourne tous les candidats depuis la base de données, triés par votes."""
+    """Retourne tous les candidats depuis la base de données, triés par pourcentage puis votes."""
     initialiser_base_si_vide()
-    qs = Candidat.objects.select_related('etablissement', 'categorie').order_by('-votes', '-id')
+    total_g, total_p, en_attente_map = _calculer_totaux_ponderation()
+    qs = Candidat.objects.select_related('etablissement', 'categorie').all()
     if seulement_valides:
         qs = qs.filter(statut='valide')
-    return [_format_candidat(c, rang=idx + 1) for idx, c in enumerate(qs)]
+    items = [
+        _format_candidat(c, rang=1, totaux=(total_g, total_p), en_attente_map=en_attente_map)
+        for c in qs
+    ]
+    items.sort(key=lambda x: (-x['pourcentage'], -x['votes'], -x['votes_gratuits_bruts'], -x['id']))
+    for idx, item in enumerate(items):
+        item['rang'] = idx + 1
+    return items
 
 
 def get_candidat_db(candidat_id):
-    """Retourne un candidat précis depuis la base de données."""
+    """Retourne un candidat précis avec son rang et son pourcentage réel."""
     initialiser_base_si_vide()
-    c = Candidat.objects.select_related('etablissement', 'categorie').filter(id=candidat_id).first()
-    if not c:
-        return None
-    # Calcul rapide du rang
-    tous_ids = list(Candidat.objects.order_by('-votes', '-id').values_list('id', flat=True))
-    rang = (tous_ids.index(c.id) + 1) if c.id in tous_ids else 1
-    return _format_candidat(c, rang=rang)
+    for item in get_all_candidats_db(seulement_valides=False):
+        if item['id'] == int(candidat_id):
+            return item
+    return None
 
 
 def inscrire_candidat_db(
@@ -327,6 +374,54 @@ def _format_vote(v):
     }
 
 
+def enregistrer_vote_gratuit_db(votant_nom, votant_email, votant_telephone, candidat_id):
+    """
+    Enregistre immédiatement un vote gratuit (0 FCFA).
+    Règle : 3 votes gratuits = 1 voix officielle comptabilisée (compte pour 60%).
+    """
+    initialiser_base_si_vide()
+    candidat_obj = Candidat.objects.filter(id=candidat_id).first()
+    candidat_nom = candidat_obj.nom_artistique if candidat_obj else f"Candidat #{candidat_id}"
+
+    voix_debloquee = 0
+    if candidat_obj:
+        # Préserve d'éventuels anciens votes payants avant migration
+        if candidat_obj.votes_payants == 0 and candidat_obj.votes_gratuits == 0 and candidat_obj.votes > 0:
+            candidat_obj.votes_payants = candidat_obj.votes
+        candidat_obj.votes_gratuits_bruts += 1
+        nouvelles_voix_g = candidat_obj.votes_gratuits_bruts // 3
+        if nouvelles_voix_g > candidat_obj.votes_gratuits:
+            voix_debloquee = nouvelles_voix_g - candidat_obj.votes_gratuits
+            candidat_obj.votes_gratuits = nouvelles_voix_g
+            candidat_obj.votes = candidat_obj.votes_gratuits + candidat_obj.votes_payants
+            for d in Duel.objects.filter(statut='en_cours', candidat1=candidat_obj):
+                d.votes1 += voix_debloquee
+                d.save()
+            for d in Duel.objects.filter(statut='en_cours', candidat2=candidat_obj):
+                d.votes2 += voix_debloquee
+                d.save()
+        candidat_obj.save()
+
+    vote = Vote.objects.create(
+        candidat=candidat_obj,
+        candidat_nom=candidat_nom,
+        votant_nom=(votant_nom or '').strip() or "Supporter Gratuit",
+        votant_email=(votant_email or '').strip(),
+        votant_telephone=(votant_telephone or '').strip(),
+        montant=0,
+        voix=voix_debloquee,
+        methode='Vote Gratuit (0 F)',
+        statut='valide',
+        date_validation=timezone.now(),
+    )
+    info = _format_vote(vote)
+    if candidat_obj:
+        info['votes_gratuits_bruts'] = candidat_obj.votes_gratuits_bruts
+        info['reste_gratuit'] = candidat_obj.votes_gratuits_bruts % 3
+        info['voix_debloquee'] = voix_debloquee
+    return info
+
+
 def sauvegarder_vote_db(votant_nom, votant_email, votant_telephone, candidat_id, montant=500, nb_voix=1, methode='Wave CI'):
     """Enregistre un nouveau vote de façon permanente dans la table Vote."""
     initialiser_base_si_vide()
@@ -372,9 +467,12 @@ def valider_vote_db(vote_id):
     vote.date_validation = timezone.now()
     vote.save()
 
-    # Crédit des voix au candidat et à ses duels en cours
+    # Crédit des voix payantes au candidat et à ses duels en cours
     if vote.candidat:
-        vote.candidat.votes += vote.voix
+        if vote.candidat.votes_payants == 0 and vote.candidat.votes_gratuits == 0 and vote.candidat.votes > 0:
+            vote.candidat.votes_payants = vote.candidat.votes
+        vote.candidat.votes_payants += vote.voix
+        vote.candidat.votes = vote.candidat.votes_gratuits + vote.candidat.votes_payants
         vote.candidat.save()
         for d in Duel.objects.filter(statut='en_cours', candidat1=vote.candidat):
             d.votes1 += vote.voix

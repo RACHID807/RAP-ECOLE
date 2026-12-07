@@ -70,17 +70,23 @@
           {% with c=candidats.1 %}
           <div class="text-center flex flex-col items-center">
             <div class="relative mb-2">
+              {% if c.photo_url %}
               <img
                 src="{{ c.photo_url }}"
                 alt="{{ c.nom_artistique }}"
                 class="w-20 h-20 md:w-24 md:h-24 rounded-full object-cover border-4 border-slate-400 shadow-md"
               />
+              {% else %}
+              <div class="w-20 h-20 md:w-24 md:h-24 rounded-full bg-slate-800 border-4 border-slate-400 flex items-center justify-center text-slate-300 font-clash font-bold text-xl">
+                {{ c.nom_artistique|slice:":2"|upper }}
+              </div>
+              {% endif %}
               <span class="absolute -top-2 -right-1 w-7 h-7 rounded-full bg-slate-300 text-slate-950 font-clash font-black text-xs flex items-center justify-center border-2 border-[#121220]">
                 2
               </span>
             </div>
             <h3 class="font-clash font-bold text-white text-sm md:text-base">{{ c.nom_artistique }}</h3>
-            <span class="text-xs text-rcs-orange font-clash font-extrabold">{{ c.votes }} voix</span>
+            <span class="text-xs text-rcs-orange font-clash font-extrabold">{{ c.votes }} voix · <span class="text-rcs-cyan">{{ c.pourcentage_aff }}%</span></span>
           </div>
           {% endwith %}
           {% endif %}
@@ -91,17 +97,23 @@
           <div class="text-center flex flex-col items-center -translate-y-4">
             <div class="text-2xl mb-1">👑</div>
             <div class="relative mb-2">
+              {% if c.photo_url %}
               <img
                 src="{{ c.photo_url }}"
                 alt="{{ c.nom_artistique }}"
                 class="w-24 h-24 md:w-32 md:h-32 rounded-full object-cover border-4 border-rcs-gold shadow-glow-orange"
               />
+              {% else %}
+              <div class="w-24 h-24 md:w-32 md:h-32 rounded-full bg-slate-800 border-4 border-rcs-gold flex items-center justify-center text-rcs-gold font-clash font-bold text-2xl shadow-glow-orange">
+                {{ c.nom_artistique|slice:":2"|upper }}
+              </div>
+              {% endif %}
               <span class="absolute -top-2 -right-1 w-8 h-8 rounded-full bg-rcs-gold text-slate-950 font-clash font-black text-sm flex items-center justify-center border-2 border-[#121220]">
                 1
               </span>
             </div>
             <h3 class="font-clash font-extrabold text-rcs-gold text-base md:text-lg">{{ c.nom_artistique }}</h3>
-            <span class="text-sm text-rcs-green font-clash font-extrabold">{{ c.votes }} voix</span>
+            <span class="text-sm text-rcs-green font-clash font-extrabold">{{ c.votes }} voix · <span class="text-rcs-cyan">{{ c.pourcentage_aff }}%</span></span>
           </div>
           {% endwith %}
           {% endif %}
@@ -111,17 +123,23 @@
           {% with c=candidats.2 %}
           <div class="text-center flex flex-col items-center">
             <div class="relative mb-2">
+              {% if c.photo_url %}
               <img
                 src="{{ c.photo_url }}"
                 alt="{{ c.nom_artistique }}"
                 class="w-20 h-20 md:w-24 md:h-24 rounded-full object-cover border-4 border-[#CD7F32] shadow-md"
               />
+              {% else %}
+              <div class="w-20 h-20 md:w-24 md:h-24 rounded-full bg-slate-800 border-4 border-[#CD7F32] flex items-center justify-center text-[#CD7F32] font-clash font-bold text-xl">
+                {{ c.nom_artistique|slice:":2"|upper }}
+              </div>
+              {% endif %}
               <span class="absolute -top-2 -right-1 w-7 h-7 rounded-full bg-[#CD7F32] text-white font-clash font-black text-xs flex items-center justify-center border-2 border-[#121220]">
                 3
               </span>
             </div>
             <h3 class="font-clash font-bold text-white text-sm md:text-base">{{ c.nom_artistique }}</h3>
-            <span class="text-xs text-rcs-orange font-clash font-extrabold">{{ c.votes }} voix</span>
+            <span class="text-xs text-rcs-orange font-clash font-extrabold">{{ c.votes }} voix · <span class="text-rcs-cyan">{{ c.pourcentage_aff }}%</span></span>
           </div>
           {% endwith %}
           {% endif %}
@@ -138,7 +156,8 @@
                 <th scope="col" class="px-6 py-3 font-semibold">Rappeur</th>
                 <th scope="col" class="px-6 py-3 font-semibold">Établissement</th>
                 <th scope="col" class="px-6 py-3 font-semibold">Niveau</th>
-                <th scope="col" class="px-6 py-3 text-right font-semibold">Votes Wave</th>
+                <th scope="col" class="px-6 py-3 text-right font-semibold">Voix (G / P)</th>
+                <th scope="col" class="px-6 py-3 font-semibold">Score (%)</th>
                 <th scope="col" class="px-6 py-3 text-right font-semibold">Action</th>
               </tr>
             </thead>
@@ -176,6 +195,15 @@
                 </td>
                 <td class="px-6 py-4 text-right font-clash font-black text-rcs-gold text-base">
                   {{ c.votes }}
+                  <span class="block text-[10px] font-sans font-normal text-slate-400">G: {{ c.votes_gratuits_bruts }} ({{ c.reste_gratuit }}/3) · P: {{ c.votes_payants }}</span>
+                </td>
+                <td class="px-6 py-4 min-w-[140px]">
+                  <div class="flex items-center justify-between text-xs font-clash font-bold text-rcs-cyan mb-1">
+                    <span>{{ c.pourcentage_aff }}%</span>
+                  </div>
+                  <div class="w-full h-2 bg-[#0C0C18] rounded-full overflow-hidden border border-rcs-border">
+                    <div class="h-full bg-gradient-to-r from-rcs-orange via-rcs-gold to-rcs-green" style="width: {{ c.pourcentage_css }}%;"></div>
+                  </div>
                 </td>
                 <td class="px-6 py-4 text-right space-x-2">
                   <a href="{% url 'candidat_detail' c.id %}" class="px-3 py-1.5 rounded-lg bg-[#181832] text-slate-200 hover:text-white border border-rcs-border text-xs font-semibold">

@@ -15,7 +15,7 @@ from .db_service import (
     authentifier_candidat_db, mettre_a_jour_profil_db, mettre_a_jour_medias_db,
     supprimer_candidat_db, toggle_statut_candidat_db,
     get_all_duels_db, get_duel_db, creer_duel_db, changer_statut_duel_db, supprimer_duel_db,
-    sauvegarder_vote_db, get_all_votes_db, get_vote_db, valider_vote_db,
+    sauvegarder_vote_db, enregistrer_vote_gratuit_db, get_all_votes_db, get_vote_db, valider_vote_db,
     marquer_email_envoye_db, get_all_transactions_db, get_stats_db,
     get_categories_db, get_etablissements_db,
     get_all_annonces_db, creer_annonce_db, supprimer_annonce_db,
@@ -97,7 +97,8 @@ def duel_detail(request, pk):
 def vote_page(request, candidat_id):
     """
     Espace de vote pour un candidat sélectionné.
-    Restriction de montant minimum à partir de 500 FCFA (1 voix = 500 FCFA).
+    - Vote gratuit (0 FCFA) : 3 votes gratuits = 1 voix officielle (60% du score).
+    - Vote payant Wave (à partir de 500 FCFA) : 1 voix par tranche de 500 F (40% du score).
     """
     candidat = get_candidat_db(candidat_id)
     if not candidat:
@@ -107,6 +108,13 @@ def vote_page(request, candidat_id):
             'prenom': '',
             'nom': '',
             'votes': 0,
+            'votes_gratuits_bruts': 0,
+            'votes_gratuits': 0,
+            'votes_payants': 0,
+            'reste_gratuit': 0,
+            'pourcentage': 0.0,
+            'pourcentage_aff': '0.0',
+            'pourcentage_css': '0.0',
             'photo_url': '',
             'audio_titre': 'Extrait en cours de traitement',
             'audio_url': '',
@@ -122,30 +130,46 @@ def vote_page(request, candidat_id):
         votant_nom = request.POST.get('votant_nom', '').strip()
         votant_email = request.POST.get('votant_email', '').strip()
         votant_telephone = request.POST.get('votant_telephone', '').strip()
+        package_id = request.POST.get('package_id', 'pass_solo')
         montant_raw = request.POST.get('montant', '').strip()
 
-        try:
-            montant = int(montant_raw) if montant_raw else 500
-        except ValueError:
-            montant = 0
-
-        if montant < 500:
-            erreur_vote = "Le montant minimum pour voter est de 500 F."
-        elif not votant_telephone:
-            erreur_vote = "Veuillez indiquer le numéro de téléphone utilisé pour le paiement Wave."
-        elif not votant_email:
-            erreur_vote = "Veuillez renseigner votre adresse courriel pour recevoir la confirmation."
-        else:
-            voix = max(1, montant // 500)
-            vote_enregistre = sauvegarder_vote_db(
-                votant_nom=votant_nom or "Supporter anonyme",
+        if package_id == 'pass_gratuit' or montant_raw == '0':
+            vote_enregistre = enregistrer_vote_gratuit_db(
+                votant_nom=votant_nom or "Supporter Gratuit",
                 votant_email=votant_email,
                 votant_telephone=votant_telephone,
                 candidat_id=candidat_id,
-                montant=montant,
-                nb_voix=voix,
-                methode='Wave CI'
             )
+            # Recharge le candidat avec son nouveau pourcentage et compteur mis à jour
+            candidat_maj = get_candidat_db(candidat_id)
+            if candidat_maj:
+                candidat = candidat_maj
+        else:
+            try:
+                montant = int(montant_raw) if montant_raw else 500
+            except ValueError:
+                montant = 0
+
+            if montant < 500:
+                erreur_vote = "Le montant minimum pour un vote payant Wave est de 500 F."
+            elif not votant_telephone:
+                erreur_vote = "Veuillez indiquer le numéro de téléphone utilisé pour le paiement Wave."
+            elif not votant_email:
+                erreur_vote = "Veuillez renseigner votre adresse courriel pour recevoir la confirmation."
+            else:
+                voix = max(1, montant // 500)
+                vote_enregistre = sauvegarder_vote_db(
+                    votant_nom=votant_nom or "Supporter anonyme",
+                    votant_email=votant_email,
+                    votant_telephone=votant_telephone,
+                    candidat_id=candidat_id,
+                    montant=montant,
+                    nb_voix=voix,
+                    methode='Wave CI'
+                )
+                candidat_maj = get_candidat_db(candidat_id)
+                if candidat_maj:
+                    candidat = candidat_maj
 
     contexte = {
         'candidat': candidat,

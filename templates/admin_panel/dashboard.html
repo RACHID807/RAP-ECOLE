@@ -61,8 +61,8 @@
           <tr>
             <th class="px-6 py-3 font-semibold">Candidat</th>
             <th class="px-6 py-3 font-semibold">Établissement</th>
-            <th class="px-6 py-3 font-semibold">Commune</th>
-            <th class="px-6 py-3 font-semibold text-right">Voix</th>
+            <th class="px-6 py-3 font-semibold">Votes reçus</th>
+            <th class="px-6 py-3 font-semibold text-right">Voix & %</th>
             <th class="px-6 py-3 font-semibold text-center">Statut</th>
           </tr>
         </thead>
@@ -74,8 +74,17 @@
               <span class="block text-[11px] font-normal text-slate-400">{{ c.prenom }} {{ c.nom }}</span>
             </td>
             <td class="px-6 py-3.5 text-slate-300">{{ c.etablissement_nom }}</td>
-            <td class="px-6 py-3.5 text-slate-400">{{ c.commune }}</td>
-            <td class="px-6 py-3.5 text-right font-extrabold text-emerald-400">{{ c.votes }}</td>
+            <td class="px-6 py-3.5 text-slate-400">
+              <span>G: {{ c.votes_gratuits_bruts }} ({{ c.reste_gratuit }}/3) · P: {{ c.votes_payants }}</span>
+              {% if c.votes_en_attente %}
+              <a href="{% url 'admin_votes' %}" class="block mt-1 text-amber-300 font-semibold hover:underline">
+                ⏳ {{ c.votes_en_attente }} Wave à valider
+              </a>
+              {% endif %}
+            </td>
+            <td class="px-6 py-3.5 text-right font-extrabold text-emerald-400">
+              {{ c.votes }} <span class="text-cyan-300 font-bold ml-1">({{ c.pourcentage_aff }}%)</span>
+            </td>
             <td class="px-6 py-3.5 text-center">
               {% if c.statut == 'valide' %}
               <span class="px-2.5 py-1 rounded-md text-[11px] font-medium bg-emerald-950/70 text-emerald-300 border border-emerald-800/60">
